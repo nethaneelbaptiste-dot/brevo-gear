@@ -13,6 +13,8 @@ Brevo Gear is a static internal tool hub (GitHub Pages, repo `nethaneelbaptiste-
 - Destructive actions: dry run by default, typed confirmation before deletes.
 - Edit tools in place; do not create a second copy.
 
+- `modules/crm/custom-object-schema.html` + `.enc` is passphrase-protected (private preview, AES-GCM). Never commit its plaintext or endpoint details; the plaintext source lives in the Claude project docs.
+
 ## Context and history (Claude project "Brevo Gear")
 Specs, skills and decisions live in the Claude project docs under `CRM Models/`: `Brevo Gear micro-app structure.md`, `Brevo Contacts model replication/` (spec, SKILL.md, assets), `Brevo MCP Prompt Runner/`. Read the relevant doc before changing a tool, and write decisions back there after the work (project instruction: save outputs as a skill and as a spec).
 Skills: `brevo-gear` (hub conventions), `brevo-contacts-model-sync`, `brevo-custom-object-model-sync`, `brevo-custom-object-delete-all`.
