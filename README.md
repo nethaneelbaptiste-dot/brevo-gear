@@ -3,7 +3,7 @@
 Static internal tool hub. Entry point: `index.html` -> `modules/<module>/index.html` -> tool pages.
 
 ```
-index.html
+index.html, architecture.html (architecture diagram, kept up to date with every change)
 modules/crm/index.html, contacts-model-sync.html, custom-object-model-sync.html, custom-object-delete-all.html
 modules/mcp/index.html, mcp-prompt-runner.html
 modules/loyalty/index.html, loyalty-member-cleanup.html

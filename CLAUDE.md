@@ -13,6 +13,7 @@ Brevo Gear is a static internal tool hub (GitHub Pages, repo `nethaneelbaptiste-
 - Exception: the Loyalty API (`/v3/loyalty/*`) returns 403 `invalid origin` to browser calls from Pages. Loyalty tools call it through a relay: `worker/loyalty-proxy-worker.js` (Cloudflare Worker owned by the user, URL typed in the tool) or, without cloud, `python3 local-proxy.py`.
 - Destructive actions: dry run by default, typed confirmation before deletes.
 - Edit tools in place; do not create a second copy.
+- `architecture.html` is the architecture diagram of Gear. Whenever a module, tool, relay, API route or hosting piece is added, removed or changes status (confirmed, planned, alternative), update its SVG, the reading notes and the "Last updated" line in the same commit, and copy it to the project folder `Brevo Gear architecture/`.
 
 - `modules/crm/custom-object-schema.html` + `.enc` is passphrase-protected (private preview, AES-GCM). Never commit its plaintext or endpoint details; the plaintext source lives in the Claude project docs.
 

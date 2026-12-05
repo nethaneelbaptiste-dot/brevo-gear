@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Brevo Gear architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600&family=Inter:wght@400;600&display=swap">
+<style>
+/* Architecture diagram of Brevo Gear. Maintained by Claude: update the SVG and the "Last updated" line whenever a module, tool, relay or hosting piece changes (see CLAUDE.md). */
+:root{--bg:#fff;--surface:#fff;--off:#f0f0f0;--fg:#1b1b1b;--muted:#474747;--faint:#858585;--line:#cfcfcf;--brand:#004228;--band:#c0ffa5;--band-fg:#002e1e;--shadow:rgba(0,0,0,.12);
+--crm:#0b996e;--crm-t:#fff;--mcp:#004228;--mcp-t:#c0ffa5;--lty:#fdc802;--lty-t:#1b1b1b;--ok:#0b996e;--relay:#d9730d;--alt:#6358de;--focus:#6358de;
+--font-head:"Alexandria","Inter",system-ui,sans-serif;--font-body:"Inter",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1b;--surface:#002e1e;--off:#262626;--fg:#f0f0f0;--muted:#cfcfcf;--faint:#858585;--line:#474747;--brand:#c0ffa5;--band:#004228;--band-fg:#e8fedf;--shadow:rgba(0,0,0,.32);--mcp:#c0ffa5;--mcp-t:#002e1e;--ok:#4fd6a4;--relay:#f5a35a;--alt:#b3aeef;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1b1b;--surface:#002e1e;--off:#262626;--fg:#f0f0f0;--muted:#cfcfcf;--faint:#858585;--line:#474747;--brand:#c0ffa5;--band:#004228;--band-fg:#e8fedf;--shadow:rgba(0,0,0,.32);--mcp:#c0ffa5;--mcp-t:#002e1e;--ok:#4fd6a4;--relay:#f5a35a;--alt:#b3aeef;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.3;letter-spacing:-.02em;padding:40px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1,h2{font-family:var(--font-head);font-weight:600;letter-spacing:-.04em;margin:0}h1{font-size:36px;color:var(--brand)}h2{font-size:18px}
+.crumb{font-size:14px;font-weight:600;color:var(--brand);text-decoration:none}.crumb:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+p{margin:0}.muted{color:var(--muted)}
+.intro{background:var(--band);color:var(--band-fg);border-radius:24px;padding:20px 28px;max-width:820px;box-shadow:-6px 6px 0 var(--shadow)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:24px;background:var(--surface);padding:12px}
+svg{display:block;width:100%;min-width:860px;height:auto;font-family:var(--font-body)}
+.zone{fill:var(--off);stroke:var(--line);stroke-width:1.2}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.4}
+.t{fill:var(--fg);font-size:13px}.tb{fill:var(--fg);font-size:14px;font-weight:600}.ts{fill:var(--muted);font-size:11.5px}.tz{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.crm{fill:var(--crm)}.mcp{fill:var(--mcp)}.lty{fill:var(--lty)}.tc{fill:var(--crm-t);font-size:13px;font-weight:600}.tm{fill:var(--mcp-t);font-size:13px;font-weight:600}.tl{fill:var(--lty-t);font-size:13px;font-weight:600}
+.plan{fill:none;stroke:var(--faint);stroke-width:1.4;stroke-dasharray:5 4}
+.a{fill:none;stroke-width:2.2}.a-ok{stroke:var(--ok)}.a-relay{stroke:var(--relay)}.a-alt{stroke:var(--alt)}.a-gray{stroke:var(--muted);stroke-width:1.8}
+.dash{stroke-dasharray:6 5}
+.lab{font-size:11px;font-weight:600}.l-ok{fill:var(--ok)}.l-relay{fill:var(--relay)}.l-alt{fill:var(--alt)}.l-gray{fill:var(--muted)}
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--muted)}.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:34px;height:0;border-top:3px solid}.sw.d{border-top-style:dashed}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:24px;padding:20px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.card ul{margin:0;padding-left:18px;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--faint)}
+@media (max-width:520px){h1{font-size:30px}}
+</style></head><body><div class="wrap">
+<header><a class="crumb" href="index.html">← Brevo Gear</a><h1>Architecture</h1><p class="muted" style="margin-top:4px">How the hub, the tools, the hosting and the Brevo APIs fit together.</p></header>
+<section class="intro"><p>Brevo Gear is a static site: no server of its own. Each tool runs in your browser and calls the Brevo APIs with a key you type in. The one exception is the Loyalty API, which refuses browser origins and is reached through a relay.</p></section>
+
+<div class="scroll"><svg viewBox="0 0 1120 770" role="img" aria-labelledby="dt dd">
+<title id="dt">Brevo Gear architecture</title>
+<desc id="dd">Your browser opens the Gear site on GitHub Pages. CRM tools call the Brevo contacts and custom object APIs directly. The Loyalty tool calls the Loyalty API through a Cloudflare Worker relay. The MCP tool calls the Anthropic API and the Brevo MCP server. Claude sessions push to the GitHub repository, which GitHub Pages serves, and keep specs and skills in a Claude project.</desc>
+<defs>
+<marker id="m-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ok)"/></marker>
+<marker id="m-relay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--relay)"/></marker>
+<marker id="m-alt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--alt)"/></marker>
+<marker id="m-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+</defs>
+
+<!-- browser -->
+<rect class="box" x="30" y="20" width="700" height="62" rx="14"/>
+<text class="tb" x="50" y="46">Your browser</text>
+<text class="ts" x="50" y="66">API keys are typed here and kept in tab memory only. Nothing is stored on a server.</text>
+<path class="a a-gray" d="M380 82V120" marker-end="url(#m-gray)"/><text class="lab l-gray" x="390" y="105">opens the pages</text>
+
+<!-- gear site -->
+<rect class="zone" x="30" y="120" width="700" height="335" rx="18"/>
+<text class="tz" x="50" y="142">Brevo Gear · static site</text>
+<rect class="box" x="50" y="154" width="660" height="40" rx="12"/><text class="tb" x="68" y="179">Hub  ·  index.html  ·  architecture.html</text>
+
+<rect class="crm" x="50" y="224" width="250" height="210" rx="14"/>
+<text class="tc" x="66" y="248">CRM Models</text>
+<text class="tc" style="font-weight:400" x="66" y="274">Contacts model replication</text>
+<text class="tc" style="font-weight:400" x="66" y="298">Custom objects model comparison</text>
+<text class="tc" style="font-weight:400" x="66" y="322">Custom objects: delete all records</text>
+<text class="tc" style="font-weight:400" x="66" y="346">Custom objects schema editor</text>
+<text class="tc" style="font-weight:400;font-size:11px" x="66" y="364">(passphrase-protected, encrypted)</text>
+
+<rect class="mcp" x="315" y="224" width="140" height="210" rx="14"/>
+<text class="tm" x="331" y="248">MCP</text>
+<text class="tm" style="font-weight:400" x="331" y="274">MCP Prompt</text><text class="tm" style="font-weight:400" x="331" y="292">Runner</text>
+<text class="tm" style="font-weight:400;font-size:11px" x="331" y="316">prompt in, Brevo MCP</text><text class="tm" style="font-weight:400;font-size:11px" x="331" y="332">actions out</text>
+
+<rect class="lty" x="470" y="224" width="140" height="210" rx="14"/>
+<text class="tl" x="486" y="248">Loyalty</text>
+<text class="tl" style="font-weight:400" x="486" y="274">Member Cleanup</text>
+<text class="tl" style="font-weight:400;font-size:11px" x="486" y="298">subscriptions,</text><text class="tl" style="font-weight:400;font-size:11px" x="486" y="314">balances, tiers,</text><text class="tl" style="font-weight:400;font-size:11px" x="486" y="330">vouchers</text>
+<text class="tl" style="font-weight:400;font-size:11px" x="486" y="362">dry run by default</text>
+
+<rect class="plan" x="625" y="224" width="85" height="210" rx="14"/>
+<text class="ts" x="636" y="248" style="font-weight:600">Planned</text><text class="ts" x="636" y="274">CDP</text><text class="ts" x="636" y="296">Wallet</text>
+
+<!-- access layer -->
+<rect class="box" x="420" y="498" width="195" height="62" rx="14" style="stroke:var(--relay)"/>
+<text class="tb" x="436" y="522">Relay</text><text class="ts" x="436" y="540">Cloudflare Worker (yours)</text><text class="ts" x="436" y="554">strips the browser Origin</text>
+<rect class="box" x="630" y="498" width="110" height="62" rx="14" style="stroke-dasharray:5 4"/>
+<text class="tb" x="640" y="520" style="font-size:12.5px">local-proxy.py</text><text class="ts" x="640" y="538">alternative,</text><text class="ts" x="640" y="552">on your machine</text>
+
+<!-- external -->
+<text class="tz" x="30" y="752">Brevo and Anthropic APIs (bottom row)</text>
+<rect class="box" x="30" y="636" width="230" height="86" rx="14" style="stroke:var(--ok)"/>
+<text class="tb" x="46" y="662">api.brevo.com/v3</text><text class="ts" x="46" y="682">contacts, lists, attributes,</text><text class="ts" x="46" y="698">custom objects</text>
+<rect class="box" x="275" y="636" width="135" height="86" rx="14" style="stroke:var(--alt);stroke-dasharray:5 4"/>
+<text class="tb" x="289" y="662" style="font-size:12.5px">api.anthropic.com</text><text class="tb" x="289" y="680" style="font-size:12.5px">mcp.brevo.com</text><text class="ts" x="289" y="700">not verified from</text><text class="ts" x="289" y="714">Pages yet</text>
+<rect class="box" x="425" y="636" width="185" height="86" rx="14" style="stroke:var(--relay)"/>
+<text class="tb" x="441" y="662">api.brevo.com/v3/loyalty</text><text class="ts" x="441" y="682">403 "invalid origin" to</text><text class="ts" x="441" y="698">browser origins, open to</text><text class="ts" x="441" y="714">server calls</text>
+
+<!-- arrows: tools to APIs -->
+<path class="a a-ok" d="M175 434V636" marker-end="url(#m-ok)"/><text class="lab l-ok" x="185" y="560">direct, keys from the browser</text>
+<path class="a a-alt dash" d="M385 434L345 636" marker-end="url(#m-alt)"/>
+<path class="a a-relay dash" d="M540 434L517 498" marker-end="url(#m-relay)"/>
+<path class="a a-relay dash" d="M517 560V636" marker-end="url(#m-relay)"/><text class="lab l-relay" x="527" y="604">no Origin</text>
+<path class="a a-alt dash" d="M598 434V468H685V498" style="stroke-width:1.6" marker-end="url(#m-alt)"/>
+<path class="a a-alt dash" d="M685 560V680H612" style="stroke-width:1.6" marker-end="url(#m-alt)"/>
+
+<!-- right column -->
+<rect class="box" x="780" y="120" width="310" height="82" rx="14"/>
+<text class="tb" x="796" y="146">Claude project "Brevo Gear"</text><text class="ts" x="796" y="166">specs, skills, source copies,</text><text class="ts" x="796" y="182">decisions and history</text>
+<rect class="box" x="780" y="236" width="310" height="62" rx="14"/>
+<text class="tb" x="796" y="262">Claude session</text><text class="ts" x="796" y="282">builds, tests and maintains the tools</text>
+<rect class="box" x="780" y="332" width="310" height="104" rx="14"/>
+<text class="tb" x="796" y="358">GitHub repo · branch main</text><text class="ts" x="796" y="378">hub, modules, tools, architecture.html,</text><text class="ts" x="796" y="394">worker/, local-proxy.py, README,</text><text class="ts" x="796" y="410">CLAUDE.md</text>
+<rect class="box" x="780" y="470" width="310" height="62" rx="14"/>
+<text class="tb" x="796" y="496">GitHub Pages</text><text class="ts" x="796" y="516">public site, redeploys a minute after a push</text>
+<path class="a a-gray" d="M935 202V236" marker-end="url(#m-gray)"/>
+<text class="lab l-gray" x="945" y="224">reads and writes docs</text>
+<path class="a a-gray" d="M935 298V332" marker-end="url(#m-gray)"/><text class="lab l-gray" x="945" y="320">push</text>
+<path class="a a-gray" d="M935 436V470" marker-end="url(#m-gray)"/><text class="lab l-gray" x="945" y="458">deploy</text>
+<path class="a a-gray" d="M780 501H755V395H731" marker-end="url(#m-gray)"/><text class="lab l-gray" x="780" y="552">serves the pages to the browser</text>
+</svg></div>
+
+<div class="legend" aria-label="Legend">
+<span><i class="sw" style="border-color:var(--ok)"></i>direct call, confirmed from Pages</span>
+<span><i class="sw d" style="border-color:var(--relay)"></i>Loyalty via relay, to deploy and confirm</span>
+<span><i class="sw d" style="border-color:var(--alt)"></i>not confirmed yet, or alternative</span>
+<span><i class="sw" style="border-color:var(--muted)"></i>publishing and documentation flow</span>
+</div>
+
+<section class="grid" aria-label="Reading notes">
+<div class="card"><h2>Why a relay for Loyalty</h2><ul><li>Browsers always add an Origin header to cross-site calls.</li><li>Brevo's Loyalty API only accepts a short list of origins (developers.brevo.com is on it), so github.io gets 403.</li><li>The Worker calls Brevo from a server, without Origin, and returns the answer to the page.</li></ul></div>
+<div class="card"><h2>What stays where</h2><ul><li>Keys: browser tab memory only, never committed, never in the repo.</li><li>Code: the repo, public, no data inside.</li><li>Knowledge: the Claude project (specs, skills) and CLAUDE.md in the repo.</li></ul></div>
+<div class="card"><h2>Still to confirm</h2><ul><li>Loyalty reads and writes through the deployed relay.</li><li>MCP Prompt Runner calls from the Pages origin.</li><li>Whether Brevo allows the Gear origin on /v3/loyalty/*, which would remove the relay.</li></ul></div>
+</section>
+
+<footer>Last updated 2026-12-05. Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned. Maintained with the tools: any new module, tool, relay or hosting change is reflected here.</footer>
+</div></body></html>
