@@ -222,9 +222,10 @@ function estimate(){
 /* ---------- scan: account-info (+ vouchers for members) per contact and program ---------- */
 function rkey(pid,cid){return pid+':'+cid}
 function vId(v){return v.attributedRewardId||v.rewardAttributionId||v.attributionId||v.attributedRewardID||v.id||null}
-function vStatus(v){return v.status||v.state||(v.redeemedAt?'redeemed':'')||'unknown'}
+function vStatus(v){return v.status||v.state||(v.redeemedAt?'redeemed':'')||'listed'}
 function vName(v){return v.rewardName||v.name||(v.reward&&v.reward.name)||v.rewardId||''}
 function vCode(v){return v.code||v.voucherCode||(v.voucher&&v.voucher.code)||''}
+function vFrom(v){return String(v.validFrom||v.createdAt||'').slice(0,10)}
 async function scanPair(pid,cid){
  var row={key:rkey(pid,cid),cid:cid,pid:pid,member:false,subId:'',since:'',balances:[],tiers:[],vouchers:[],err:'',checked:false};
  var r=await api('GET','/loyalty/config/programs/'+pid+'/account-info?contactId='+cid+'&includeInternal=true');
@@ -265,7 +266,8 @@ function tierText(r){return r.tiers.map(function(t){return '<span class="tag">'+
 function vText(r){
  if(!r.vouchers.length)return '<span class="muted">0</span>';
  var by={};r.vouchers.forEach(function(v){var s=vStatus(v);by[s]=(by[s]||0)+1});
- return '<b>'+r.vouchers.length+'</b> '+Object.keys(by).map(function(s){return '<span class="tag">'+esc(s)+' ×'+by[s]+'</span>'}).join('')+'<details class="raw"><summary>raw</summary><pre class="raw">'+esc(jt(r.vouchers))+'</pre></details>';
+ var real=Object.keys(by).filter(function(k){return k!=='listed'}).length>0;
+ return '<b>'+r.vouchers.length+'</b> '+(real?Object.keys(by).map(function(s){return '<span class="tag">'+esc(s)+' ×'+by[s]+'</span>'}).join(''):'')+r.vouchers.map(function(v){return '<div class="sub"><span class="tag">'+esc(vCode(v)||vName(v)||String(vId(v)).slice(0,8))+'</span>'+(vFrom(v)?' from '+esc(vFrom(v)):'')+'</div>'}).join('')+'<details class="raw"><summary>raw</summary><pre class="raw">'+esc(jt(r.vouchers))+'</pre></details>';
 }
 function renderInv(){
  var el=$('#inv');if(!el)return;
@@ -276,7 +278,7 @@ function renderInv(){
  el.innerHTML='<div class="row"><select id="fp" aria-label="Filter by program">'+opts+'</select><input type="text" id="ft" placeholder="contact ID contains" aria-label="Filter by contact ID" value="'+esc(S.fText)+'"><label class="radio"><input type="checkbox" id="fn" '+(S.fNon?'checked':'')+'> show non-members</label><button class="btn sm" data-act="selall">Select all shown</button><button class="btn sm" data-act="selnone">Clear selection</button><span class="muted">'+rows.length+' shown · <b>'+sel+'</b> selected</span></div>'+
  '<div class="tablewrap"><table class="mx"><thead><tr><th></th><th>Contact</th><th>Program</th><th>Subscription</th><th>Balances</th><th>Tiers</th><th>Vouchers</th></tr></thead><tbody>'+
  (rows.length?rows.slice(0,1000).map(function(r){return '<tr class="'+(r.member?'':'off')+'"><td>'+(r.member?'<input type="checkbox" data-sel="'+esc(r.key)+'" aria-label="Select contact '+esc(r.cid)+'" '+(r.checked?'checked':'')+'>':'')+'</td><td class="mono">'+esc(r.cid)+'</td><td>'+esc(pname(r.pid))+'</td><td>'+(r.member?'<span class="chip ok">member</span><div class="sub mono">'+esc(r.subId)+'</div><div class="sub">since '+esc((r.since||'').slice(0,10))+'</div>':(r.err?'<span class="chip bad">error</span><div class="sub" style="color:var(--bad)">'+esc(r.err)+'</div>':'<span class="chip mute">not a member</span>'))+(r.member&&r.err?'<div class="sub" style="color:var(--bad)">'+esc(r.err)+'</div>':'')+'</td><td>'+(r.member?balText(r):'')+'</td><td>'+(r.member?tierText(r):'')+'</td><td>'+(r.member?vText(r):'')+'</td></tr>'}).join('')+(rows.length>1000?'<tr><td colspan="7" class="muted">First 1,000 rows shown. Use the filters.</td></tr>':''):'<tr><td colspan="7" class="empty">Nothing to show with these filters.</td></tr>')+'</tbody></table></div>'+
- '<p class="muted">Subscription has no status in the Brevo API: a contact is either a member of the program or not. Voucher fields are read defensively; open “raw” to see exactly what Brevo returns.</p>';
+ '<p class="muted">Subscription has no status in the Brevo API: a contact is either a member of the program or not. Brevo\'s voucher list has no status field (id, rewardId, code, dates only), so vouchers are shown by code and start date; the revoke call uses each voucher\'s <code>id</code>. Open “raw” to see exactly what Brevo returns.</p>';
 }
 function renderContacts(){
  var el=$('#p-contacts');if(!el)return;
