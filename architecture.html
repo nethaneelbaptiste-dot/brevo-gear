@@ -81,7 +81,7 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 
 <!-- access layer -->
 <rect class="box" x="420" y="498" width="195" height="62" rx="14" style="stroke:var(--relay)"/>
-<text class="tb" x="436" y="522">Relay</text><text class="ts" x="436" y="540">Cloudflare Worker (yours)</text><text class="ts" x="436" y="554">strips the browser Origin</text>
+<text class="tb" x="436" y="522">Relay</text><text class="ts" x="436" y="540">Cloudflare Worker (yours, live)</text><text class="ts" x="436" y="554">strips the browser Origin</text>
 <rect class="box" x="630" y="498" width="110" height="62" rx="14" style="stroke-dasharray:5 4"/>
 <text class="tb" x="640" y="520" style="font-size:12.5px">local-proxy.py</text><text class="ts" x="640" y="538">alternative,</text><text class="ts" x="640" y="552">on your machine</text>
 
@@ -97,8 +97,8 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 <!-- arrows: tools to APIs -->
 <path class="a a-ok" d="M175 434V636" marker-end="url(#m-ok)"/><text class="lab l-ok" x="185" y="560">direct, keys from the browser</text>
 <path class="a a-alt dash" d="M385 434L345 636" marker-end="url(#m-alt)"/>
-<path class="a a-relay dash" d="M540 434L517 498" marker-end="url(#m-relay)"/>
-<path class="a a-relay dash" d="M517 560V636" marker-end="url(#m-relay)"/><text class="lab l-relay" x="527" y="604">no Origin</text>
+<path class="a a-relay" d="M540 434L517 498" marker-end="url(#m-relay)"/>
+<path class="a a-relay" d="M517 560V636" marker-end="url(#m-relay)"/><text class="lab l-relay" x="527" y="604">no Origin</text>
 <path class="a a-alt dash" d="M598 434V468H685V498" style="stroke-width:1.6" marker-end="url(#m-alt)"/>
 <path class="a a-alt dash" d="M685 560V680H612" style="stroke-width:1.6" marker-end="url(#m-alt)"/>
 
@@ -120,7 +120,7 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 
 <div class="legend" aria-label="Legend">
 <span><i class="sw" style="border-color:var(--ok)"></i>direct call, confirmed from Pages</span>
-<span><i class="sw d" style="border-color:var(--relay)"></i>Loyalty via relay, to deploy and confirm</span>
+<span><i class="sw" style="border-color:var(--relay)"></i>Loyalty via the relay, reads confirmed (writes not yet)</span>
 <span><i class="sw d" style="border-color:var(--alt)"></i>not confirmed yet, or alternative</span>
 <span><i class="sw" style="border-color:var(--muted)"></i>publishing and documentation flow</span>
 </div>
@@ -128,8 +128,8 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 <section class="grid" aria-label="Reading notes">
 <div class="card"><h2>Why a relay for Loyalty</h2><ul><li>Browsers always add an Origin header to cross-site calls.</li><li>Brevo's Loyalty API only accepts a short list of origins (developers.brevo.com is on it), so github.io gets 403.</li><li>The Worker calls Brevo from a server, without Origin, and returns the answer to the page.</li></ul></div>
 <div class="card"><h2>What stays where</h2><ul><li>Keys: browser tab memory only, never committed, never in the repo.</li><li>Code: the repo, public, no data inside.</li><li>Knowledge: the Claude project (specs, skills) and CLAUDE.md in the repo.</li></ul></div>
-<div class="card"><h2>Still to confirm</h2><ul><li>Loyalty reads and writes through the deployed relay.</li><li>MCP Prompt Runner calls from the Pages origin.</li><li>Whether Brevo allows the Gear origin on /v3/loyalty/*, which would remove the relay.</li></ul></div>
+<div class="card"><h2>Still to confirm</h2><ul><li>Loyalty writes (revoke, balance reset, tier change, subscription delete) through the relay: reads are confirmed since 2026-12-05.</li><li>MCP Prompt Runner calls from the Pages origin.</li><li>Whether Brevo allows the Gear origin on /v3/loyalty/*, which would remove the relay.</li></ul></div>
 </section>
 
-<footer>Last updated 2026-12-05. Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned. Maintained with the tools: any new module, tool, relay or hosting change is reflected here.</footer>
+<footer>Last updated 2026-12-05 (relay live, Loyalty program read OK). Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned. Maintained with the tools: any new module, tool, relay or hosting change is reflected here.</footer>
 </div></body></html>
