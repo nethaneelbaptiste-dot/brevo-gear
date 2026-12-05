@@ -10,6 +10,7 @@ Brevo Gear is a static internal tool hub (GitHub Pages, repo `nethaneelbaptiste-
 ## Rules
 - Never commit API keys, MCP tokens or customer data. Keys live in tab memory only; never ask for them in chat; log at most the last four characters.
 - Real Brevo calls go from the browser to `https://api.brevo.com/v3` (CORS verified from the Pages origin). Do not publish tools as Claude artifacts for real accounts: their CSP blocks `api.brevo.com`.
+- Exception: the Loyalty API (`/v3/loyalty/*`) returns 403 `invalid origin` to browser calls from Pages. Loyalty tools run through `python3 local-proxy.py` (open `http://127.0.0.1:8787/modules/loyalty/...`).
 - Destructive actions: dry run by default, typed confirmation before deletes.
 - Edit tools in place; do not create a second copy.
 

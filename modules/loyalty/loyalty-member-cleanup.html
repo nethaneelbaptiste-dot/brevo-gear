@@ -49,10 +49,11 @@ details.raw summary{cursor:pointer;font-size:12px;color:var(--ink)}
 <script>
 (function(){
 'use strict';
-var BASE='https://api.brevo.com/v3',MAX429=12,REVOKE_CHUNK=50;
+var DEFAULT_BASE='https://api.brevo.com/v3',MAX429=12,LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.protocol.indexOf('http')===0,REVOKE_CHUNK=50;
 function $(s){return document.querySelector(s)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function baseUrl(){var b=(S.base||'').trim().replace(/\/+$/,'');return b||(LOCAL?location.origin+'/v3':DEFAULT_BASE)}
 function mask(k){return k?'••••'+String(k).trim().slice(-4):''}
 function fmt(n){return Number(n).toLocaleString('en-US')}
 function chunk(a,n){var o=[];for(var i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
@@ -60,7 +61,7 @@ function dur(ms){var m=Math.round(ms/60000);return m<1?'under a minute':m<90?'ab
 function jt(d){try{var t=typeof d==='string'?d:JSON.stringify(d,null,2);return t.length>3000?t.slice(0,3000)+'\n... truncated':t}catch(e){return String(d)}}
 function errMsg(r){var d=r&&r.data;return (d&&(d.message||d.code))||(typeof d==='string'&&d)||('HTTP '+(r?r.status:'?'))}
 
-var S={tab:'acct',label:'Account 1',key:'',tierRate:'3600',cap:'',wait:'60',demo:false,
+var S={tab:'acct',label:'Account 1',key:'',base:'',tierRate:'3600',cap:'',wait:'60',demo:false,
  calls:0,hold:0,nextAt:0,gap:0,rl:null,cool:0,stop:false,busy:'',
  programs:[],progMsg:'',
  listId:'',idsText:'',mixText:'',contacts:[],resolveMsg:'',unresolved:[],
@@ -90,7 +91,7 @@ async function api(method,path,body,disp){
    try{
     var opt={method:method,headers:{'api-key':S.key.trim(),'accept':'application/json'}};
     if(body){opt.headers['content-type']='application/json';opt.body=JSON.stringify(body)}
-    var res=await fetch(BASE+path,opt),txt=await res.text(),data=txt;try{data=txt?JSON.parse(txt):{}}catch(e){}
+    var res=await fetch(baseUrl()+path,opt),txt=await res.text(),data=txt;try{data=txt?JSON.parse(txt):{}}catch(e){}
     r={ok:res.ok,status:res.status,data:data,rl:readRl(res)};
    }catch(e){
     var msg='Network error (offline, or the page is an embedded Claude artifact whose CSP blocks api.brevo.com). Open this file from Brevo Gear or locally.';
@@ -120,7 +121,7 @@ async function loadPrograms(){
  if(!S.demo&&!S.key.trim()){flash('Enter an API key first.');return}
  S.stop=false;S.busy='programs';setGap();S.programs=[];S.progMsg='Reading programs…';renderAcct();
  var r=await api('GET','/loyalty/config/programs');
- if(!r.ok){S.progMsg='Could not read programs: '+errMsg(r)+' (HTTP '+r.status+'). '+(r.status===403?'Loyalty may not be enabled on this account.':r.status===401?'Check the API key and the account.':'');S.busy='';renderAcct();return}
+ if(!r.ok){S.progMsg='Could not read programs: '+errMsg(r)+' (HTTP '+r.status+'). '+(/origin/i.test(errMsg(r))?'Brevo refuses browser calls to the Loyalty API from this address. Run the local proxy (see the box below) and open the tool from it.':r.status===403?'Loyalty may not be enabled on this account, or the key lacks access.':r.status===401?'Check the API key and the account.':'');S.busy='';renderAcct();return}
  var items=(r.data&&r.data.items)||[];
  S.programs=items.map(function(i){return {id:i.id,name:i.name,state:i.state,pattern:'',balances:[],groups:[],tiers:[],on:i.state==='active',err:''}});
  for(var k=0;k<S.programs.length&&!S.stop;k++){
@@ -156,8 +157,10 @@ function renderAcct(){
  '<div class="acct"><div class="field"><label for="lb">Account name (display only)</label><input type="text" id="lb" autocomplete="off" value="'+esc(S.label)+'"></div>'+
  '<div class="field"><label for="ky">API key</label><div class="kw"><input type="password" id="ky" placeholder="xkeysib-..." autocomplete="off" spellcheck="false" value="'+esc(S.demo?'':S.key)+'"><span class="tail" id="tl" title="Last four characters of the key">'+(S.key.trim()&&!S.demo?mask(S.key):(S.demo?'demo':'no key'))+'</span></div></div>'+
  '<div class="field"><label for="tr">Plan rate limit (all /v3/loyalty calls)</label><select id="tr"><option value="600"'+(S.tierRate==='600'?' selected':'')+'>Starter: 600 / hour</option><option value="1200"'+(S.tierRate==='1200'?' selected':'')+'>Business: 1,200 / hour</option><option value="3600"'+(S.tierRate==='3600'?' selected':'')+'>Enterprise: 3,600 / hour</option></select></div></div>'+
+ '<div class="note"><b>Calling from '+esc(LOCAL?location.host+' (local proxy mode)':location.host||'this page')+'.</b> Brevo\'s Loyalty API answers 403 “invalid origin” to calls coming from a website. If you see it, run <code>python3 local-proxy.py</code> from the Gear folder and open <code>http://127.0.0.1:8787/modules/loyalty/loyalty-member-cleanup.html</code>: the proxy forwards your calls to api.brevo.com from your own machine and keeps the key local.</div>'+
  '<div class="grid2"><div class="field"><label for="cap">Max API calls per hour (optional)</label><input type="text" id="cap" inputmode="numeric" placeholder="empty = 95% of the plan rate" value="'+esc(S.cap)+'"></div>'+
  '<div class="field"><label for="wt">Wait after a rate limit (minutes)</label><input type="text" id="wt" inputmode="decimal" placeholder="60" value="'+esc(S.wait)+'"></div></div>'+
+ '<div class="field"><label for="bu">API base URL (advanced)</label><input type="text" id="bu" autocomplete="off" spellcheck="false" placeholder="'+esc(baseUrl())+'" value="'+esc(S.base)+'"></div>'+
  '<p class="muted">Calls are sequential and spread evenly at that rate. If Brevo answers 429, the whole run pauses (for the reset time Brevo reports, or the wait above if the browser cannot read it) and then resumes. Rate limits come from Brevo\'s <a class="ink" href="https://developers.brevo.com/changelog" target="_blank" rel="noopener">changelog of 2026-02-27</a>.</p>'+
  '<div class="row"><button class="btn primary" data-act="load" '+(S.busy?'disabled':'')+'>Load programs</button><button class="btn" data-act="demo" '+(S.busy?'disabled':'')+'>Try with demo data</button><button class="btn" data-act="clear">Clear key and results</button></div><div id="flash" role="status"></div>'+
  (S.progMsg?'<div class="note">'+esc(S.progMsg)+' '+(S.busy==='programs'?'<button class="btn sm" data-act="stop">Stop</button>':'')+'</div>':'')+
@@ -510,7 +513,7 @@ document.addEventListener('input',function(e){
  var t=e.target;
  if(t.id==='lb')S.label=t.value;
  if(t.id==='ky'){S.key=t.value;S.demo=false;var tl=$('#tl');if(tl)tl.textContent=S.key.trim()?mask(S.key):'no key'}
- if(t.id==='cap')S.cap=t.value;if(t.id==='wt')S.wait=t.value;
+ if(t.id==='bu')S.base=t.value;if(t.id==='cap')S.cap=t.value;if(t.id==='wt')S.wait=t.value;
  if(t.id==='li')S.listId=t.value;if(t.id==='ids')S.idsText=t.value;if(t.id==='mix')S.mixText=t.value;
  if(t.id==='ft'){S.fText=t.value;renderInv();var f=$('#ft');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
  if(t.id==='ln')S.limitN=t.value;

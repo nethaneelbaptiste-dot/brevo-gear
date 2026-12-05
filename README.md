@@ -7,6 +7,7 @@ index.html
 modules/crm/index.html, contacts-model-sync.html, custom-object-model-sync.html, custom-object-delete-all.html
 modules/mcp/index.html, mcp-prompt-runner.html
 modules/loyalty/index.html, loyalty-member-cleanup.html
+local-proxy.py   (Loyalty API refuses browser origins: python3 local-proxy.py, then open http://127.0.0.1:8787/modules/loyalty/loyalty-member-cleanup.html)
 ```
 
 - No build step, no server code. All links are relative, so it works on GitHub Pages and from a local folder.
