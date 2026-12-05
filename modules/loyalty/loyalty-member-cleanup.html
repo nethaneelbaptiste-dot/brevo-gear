@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Loyalty Member Cleanup</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"><style>
+/* v0.1: lists the Loyalty objects (subscription, balances, tiers, vouchers) of a set of contacts of ONE Brevo account, then deletes, resets or moves them. Dry run by default, typed DELETE before any live write. */
+:root{--bg:#f6f4ee;--surface:#fff;--surface2:#efece1;--line:#ddd8c6;--fg:#1d1b13;--muted:#645f4c;--accent:#fdc802;--accent-fg:#241b00;--ink:#7d5f00;--ok:#17794a;--ok-bg:#dff2e7;--warn:#8f5700;--warn-bg:#faedcf;--bad:#a8231b;--bad-bg:#fbe0dd;--info:#2352a3;--info-bg:#e0e8f8;--font-body:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;--font-display:'Bricolage Grotesque','IBM Plex Sans',sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130c;--surface:#1e1b11;--surface2:#2a2618;--line:#3b3623;--fg:#efeadb;--muted:#a79f86;--accent:#fdc802;--accent-fg:#241b00;--ink:#fdc802;--ok:#62d69a;--ok-bg:#183a2a;--warn:#f0b955;--warn-bg:#3b2d10;--bad:#ff8b80;--bad-bg:#42191a;--info:#8fb2ff;--info-bg:#1b2a4a;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:14px;line-height:1.5;margin:0;padding:20px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--font-display);font-size:26px;line-height:1.15;margin:0}h2{font-size:15px;margin:0 0 4px}p{margin:0}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}.muted{color:var(--muted)}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font:inherit;font-weight:500;color:var(--muted);cursor:pointer;margin-bottom:-1px}
+nav button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,input,select,textarea{font:inherit;color:var(--fg)}
+.btn{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:500}.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.sm{padding:4px 10px;font-size:12.5px}
+input[type=text],input[type=password],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}input[type=password]{font-family:var(--font-mono)}textarea{width:100%;min-height:74px;font-family:var(--font-mono);font-size:12.5px;resize:vertical}
+.field{display:flex;flex-direction:column;gap:4px}.field label{font-weight:600;font-size:13px}
+.radio{display:flex;gap:8px;align-items:center}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap}.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.info{background:var(--info-bg);color:var(--info)}.chip.mute{background:var(--surface2);color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);background:var(--surface2);padding:8px 12px;border-radius:6px}.note.warn{background:var(--warn-bg);color:var(--warn)}.note.bad{background:var(--bad-bg);color:var(--bad)}.note.ok{background:var(--ok-bg);color:var(--ok)}.note ul{margin:4px 0 0;padding-left:18px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}table.mx{border-collapse:collapse;width:100%;min-width:720px}
+.mx th,.mx td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.mx th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--surface2)}.mx tr:last-child td{border-bottom:0}.mx td.n{text-align:right;font-family:var(--font-mono)}.mx tr.off td{opacity:.55}.mx tr.chg td{background:var(--warn-bg)}
+.sub{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.confirm{border:2px solid var(--bad);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.log{border-top:1px solid var(--line);padding:6px 0;font-size:12.5px}.log summary{cursor:pointer;display:flex;gap:10px;flex-wrap:wrap;align-items:center}.log pre,pre.raw{margin:8px 0 4px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:12px;max-height:240px;overflow:auto}
+.empty{padding:28px 12px;text-align:center;color:var(--muted)}#flash{font-size:12.5px;color:var(--ok);min-height:18px}
+.acct{display:grid;grid-template-columns:minmax(120px,1fr) minmax(220px,2fr) minmax(160px,1fr);gap:10px;align-items:start}.acct input,.acct select{width:100%}.kw{display:flex;gap:6px;align-items:center}.kw .tail{font-family:var(--font-mono);font-size:12px;background:var(--surface2);border-radius:4px;padding:6px 8px;white-space:nowrap;color:var(--muted)}@media(max-width:760px){.acct{grid-template-columns:1fr}}
+.cool{background:var(--warn-bg);color:var(--warn);border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600;display:inline-block;margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}.card.dim{opacity:.6}
+.act{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.tag{display:inline-block;font-size:11.5px;background:var(--surface2);border-radius:4px;padding:1px 6px;margin:1px 3px 1px 0;overflow-wrap:anywhere}
+a.ink{color:var(--ink);font-weight:600;text-decoration:none}
+details.raw summary{cursor:pointer;font-size:12px;color:var(--ink)}
+</style></head><body><div class="wrap">
+<header><div><a class="ink" href="index.html" style="font-size:13px">← Loyalty</a>
+<h1>Loyalty Member Cleanup</h1>
+<p class="muted">List every Loyalty object of a set of Brevo contacts (subscription, balances, tiers, vouchers, per program), then revoke vouchers, reset balances, reset or move tiers, and delete subscriptions. One Brevo account at a time. Dry run by default.</p></div></header>
+<nav role="tablist" id="tabs">
+<button role="tab" data-tab="acct" aria-selected="true">1 · Account and programs</button>
+<button role="tab" data-tab="contacts" aria-selected="false">2 · Contacts and inventory</button>
+<button role="tab" data-tab="actions" aria-selected="false">3 · Actions and run</button>
+<button role="tab" data-tab="logs" aria-selected="false">4 · History</button></nav>
+<section class="panel" id="p-acct"></section><section class="panel" id="p-contacts" hidden></section><section class="panel" id="p-actions" hidden></section><section class="panel" id="p-logs" hidden></section>
+</div>
+<script>
+(function(){
+'use strict';
+var BASE='https://api.brevo.com/v3',MAX429=12,REVOKE_CHUNK=50;
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function mask(k){return k?'••••'+String(k).trim().slice(-4):''}
+function fmt(n){return Number(n).toLocaleString('en-US')}
+function chunk(a,n){var o=[];for(var i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
+function dur(ms){var m=Math.round(ms/60000);return m<1?'under a minute':m<90?'about '+m+' min':'about '+(m/60).toFixed(1)+' h'}
+function jt(d){try{var t=typeof d==='string'?d:JSON.stringify(d,null,2);return t.length>3000?t.slice(0,3000)+'\n... truncated':t}catch(e){return String(d)}}
+function errMsg(r){var d=r&&r.data;return (d&&(d.message||d.code))||(typeof d==='string'&&d)||('HTTP '+(r?r.status:'?'))}
+
+var S={tab:'acct',label:'Account 1',key:'',tierRate:'3600',cap:'',wait:'60',demo:false,
+ calls:0,hold:0,nextAt:0,gap:0,rl:null,cool:0,stop:false,busy:'',
+ programs:[],progMsg:'',
+ listId:'',idsText:'',mixText:'',contacts:[],resolveMsg:'',unresolved:[],
+ rows:[],scanMsg:'',scanDone:0,scanTotal:0,fProg:'',fText:'',fNon:false,
+ act:{v:false,vSel:{},b:false,tier:'none',moveP:'',moveG:'',moveT:'',sub:false},
+ dry:true,plan:null,confirm:'',limitN:'',runState:'idle',diff:null,logs:[]};
+
+/* ---------- logging: key as last four characters only, never emails, contact IDs allowed ---------- */
+function log(level,req,status,ms,body){S.logs.push({ts:new Date().toLocaleTimeString('fr-FR'),level:level,req:req,status:status,ms:ms,body:body});if(S.tab==='logs')renderLogs()}
+
+/* ---------- rate limiting: one shared clock, pacing from the plan rate, whole pause on 429 ---------- */
+function readRl(res){var g=function(n){var v=null;try{v=res.headers.get(n)}catch(e){}return v==null||v===''||isNaN(Number(v))?null:Number(v)};var o={limit:g('x-sib-ratelimit-limit'),remaining:g('x-sib-ratelimit-remaining'),reset:g('x-sib-ratelimit-reset')};o.known=o.limit!=null||o.remaining!=null||o.reset!=null;return o}
+function setGap(){if(S.demo){S.gap=0;return}var c=parseFloat(S.cap);if(!(c>0))c=parseFloat(S.tierRate)*0.95;S.gap=3600000/c;S.hold=0;S.nextAt=0;S.cool=0}
+async function slot(){
+ while(!S.stop&&Date.now()<S.hold){S.cool=S.hold;renderStatus();await sleep(Math.min(1000,Math.max(50,S.hold-Date.now())))}
+ if(S.cool){S.cool=0;renderStatus()}
+ var now=Date.now(),t=Math.max(now,S.nextAt||0);S.nextAt=t+(S.gap||0);if(t>now)await sleep(t-now);
+}
+/* disp = path shown in the history (used to keep emails out of it) */
+async function api(method,path,body,disp){
+ var req=method+' '+(disp||path.split('?')[0])+'  (api-key '+mask(S.key)+')',stopped={ok:false,status:0,data:{message:'Stopped'},stopped:true};
+ for(var n=0;n<=MAX429;n++){
+  if(S.stop)return stopped;await slot();if(S.stop)return stopped;
+  var t0=performance.now(),r;S.calls++;
+  if(S.demo){await sleep(25);r=mockApi(method,path,body)}
+  else{
+   try{
+    var opt={method:method,headers:{'api-key':S.key.trim(),'accept':'application/json'}};
+    if(body){opt.headers['content-type']='application/json';opt.body=JSON.stringify(body)}
+    var res=await fetch(BASE+path,opt),txt=await res.text(),data=txt;try{data=txt?JSON.parse(txt):{}}catch(e){}
+    r={ok:res.ok,status:res.status,data:data,rl:readRl(res)};
+   }catch(e){
+    var msg='Network error (offline, or the page is an embedded Claude artifact whose CSP blocks api.brevo.com). Open this file from Brevo Gear or locally.';
+    log('error',req,'ERR',Math.round(performance.now()-t0),msg);return {ok:false,status:0,data:{message:msg}};
+   }
+  }
+  var ms=Math.round(performance.now()-t0),rl=r.rl||{};if(rl.known)S.rl=rl;
+  if(r.status===429){
+   var wm=parseFloat(S.wait);if(!(wm>=0))wm=60;var w=rl.reset!=null?Math.min(rl.reset*1000+500,3700000):Math.round(wm*60000);w+=Math.round(Math.random()*500);
+   S.hold=Math.max(S.hold,Date.now()+w);
+   log('warn',req,429,ms,'Rate limited. Account paused '+Math.round(w/1000)+' s, then retry '+(n+1)+'/'+MAX429+(rl.known?' (Brevo asked for '+rl.reset+' s).':' (headers not readable, waiting the configured '+wm+' min).'));
+   continue;
+  }
+  if(r.ok&&rl.remaining!=null&&rl.remaining<=2&&rl.reset!=null&&rl.reset>0){S.hold=Math.max(S.hold,Date.now()+rl.reset*1000+300);log('info','Throttle: '+rl.remaining+' call(s) left, pausing '+rl.reset+' s','-',0,'Staying under the limit reported by Brevo')}
+  log(r.ok?'ok':'error',req+(S.demo?' [demo]':''),r.status,ms,r.ok?brief(r.data):r.data);
+  return {ok:r.ok,status:r.status,data:r.data};
+ }
+ return {ok:false,status:429,data:{message:'Still rate limited after '+MAX429+' retries'}};
+}
+function brief(d){if(d&&d.contacts)return {contacts:d.contacts.length,count:d.count};if(d&&d.contactRewards)return {count:d.count};if(d&&d.items)return {items:d.items.length};if(d&&d.membership)return {member:true};return d}
+
+/* ---------- programs (the pre-call) ---------- */
+function prog(pid){return S.programs.filter(function(p){return p.id===pid})[0]}
+function pname(pid){var p=prog(pid);return p?p.name:pid}
+function tierName(pid,tid){var p=prog(pid),t=p&&p.tiers.filter(function(x){return x.id===tid})[0];return t?t.name:tid}
+async function loadPrograms(){
+ if(!S.demo&&!S.key.trim()){flash('Enter an API key first.');return}
+ S.stop=false;S.busy='programs';setGap();S.programs=[];S.progMsg='Reading programs…';renderAcct();
+ var r=await api('GET','/loyalty/config/programs');
+ if(!r.ok){S.progMsg='Could not read programs: '+errMsg(r)+' (HTTP '+r.status+'). '+(r.status===403?'Loyalty may not be enabled on this account.':r.status===401?'Check the API key and the account.':'');S.busy='';renderAcct();return}
+ var items=(r.data&&r.data.items)||[];
+ S.programs=items.map(function(i){return {id:i.id,name:i.name,state:i.state,pattern:'',balances:[],groups:[],tiers:[],on:i.state==='active',err:''}});
+ for(var k=0;k<S.programs.length&&!S.stop;k++){
+  var p=S.programs[k];S.progMsg='Reading configuration of '+p.name+' ('+(k+1)+'/'+S.programs.length+')';renderAcct();
+  if(p.state!=='active')continue;
+  var d=await api('GET','/loyalty/config/programs/'+p.id);if(d.ok&&d.data)p.pattern=d.data.pattern||'';
+  var b=await api('GET','/loyalty/balance/programs/'+p.id+'/balance-definitions');
+  if(b.ok)p.balances=((b.data&&b.data.items)||[]).map(function(x){return {id:x.id,name:x.name,unit:x.unit}});else p.err='balances: '+errMsg(b);
+  var g=await api('GET','/loyalty/tier/programs/'+p.id+'/tier-groups?version=active');
+  if(g.ok)p.groups=((g.data&&g.data.items)||[]).map(function(x){return {id:x.id,name:x.name,order:x.tierOrder||[],up:x.upgradeStrategy,down:x.downgradeStrategy}});else p.err=(p.err?p.err+'; ':'')+'tier groups: '+errMsg(g);
+  var t=await api('GET','/loyalty/tier/programs/'+p.id+'/tiers?version=active');
+  if(t.ok)p.tiers=((t.data&&t.data.items)||[]).map(function(x){var ac=(x.accessConditions||[])[0];return {id:x.id,name:x.name,groupId:x.groupId,min:ac?ac.minimumValue:null}});else p.err=(p.err?p.err+'; ':'')+'tiers: '+errMsg(t);
+ }
+ S.busy='';S.progMsg=S.stop?'Stopped.':S.programs.length+' program(s) read, '+S.programs.filter(function(p){return p.state==='active'}).length+' active.';
+ initMove();renderAcct();renderContacts();renderActions();
+}
+function groupTiers(p,gid){
+ var g=p.groups.filter(function(x){return x.id===gid})[0],all=p.tiers.filter(function(t){return t.groupId===gid});
+ if(!g)return all;var o=[];g.order.forEach(function(id){var t=all.filter(function(x){return x.id===id})[0];if(t)o.push(t)});
+ all.forEach(function(t){if(o.indexOf(t)<0)o.push(t)});return o;
+}
+function renderAcct(){
+ var el=$('#p-acct');if(!el)return;
+ var cards=S.programs.map(function(p){
+  var gs=p.groups.map(function(g){return '<div class="sub"><b>'+esc(g.name)+'</b> '+groupTiers(p,g.id).map(function(t){return '<span class="tag">'+esc(t.name)+(t.min!=null?' ≥ '+esc(t.min):'')+'</span>'}).join('')+'<span class="muted"> up: '+esc(g.up||'?')+' · down: '+esc(g.down||'?')+'</span></div>'}).join('');
+  return '<div class="card'+(p.state==='active'?'':' dim')+'"><div class="row" style="justify-content:space-between"><b>'+esc(p.name)+'</b><span class="chip '+(p.state==='active'?'ok':'mute')+'">'+esc(p.state)+'</span></div>'+
+  '<div class="sub mono">'+esc(p.id)+(p.pattern?' · subscription ID '+esc(p.pattern):'')+'</div>'+
+  (p.state==='active'?'<div class="sub"><b>Balances</b> '+(p.balances.map(function(b){return '<span class="tag">'+esc(b.name)+' ('+esc(b.unit||'?')+')</span>'}).join('')||'none')+'</div>'+(gs||'<div class="sub">No tier group.</div>')+(p.err?'<div class="sub" style="color:var(--bad)">'+esc(p.err)+'</div>':'')+
+  '<label class="radio"><input type="checkbox" data-prog="'+esc(p.id)+'" '+(p.on?'checked':'')+'> Include in scans</label>':'<div class="sub">Inactive programs have no members to clean and are skipped.</div>')+'</div>';
+ }).join('');
+ el.innerHTML='<div class="note warn"><b>This tool writes to the real Loyalty API once you leave dry run.</b> Reads are confirmed on real accounts; the writes (revoke, balance reset, tier change, subscription delete) are not verified yet in v0.1. Try one test contact first. Keys stay in this tab\'s memory; only their last four characters are shown or logged.</div>'+
+ '<div><h2>Account</h2><p class="muted">One Brevo v3 API key. The first step reads every program of the account, with its balances, tier groups and tiers. This also fills the target tier list of the move action.</p></div>'+
+ '<div class="acct"><div class="field"><label for="lb">Account name (display only)</label><input type="text" id="lb" autocomplete="off" value="'+esc(S.label)+'"></div>'+
+ '<div class="field"><label for="ky">API key</label><div class="kw"><input type="password" id="ky" placeholder="xkeysib-..." autocomplete="off" spellcheck="false" value="'+esc(S.demo?'':S.key)+'"><span class="tail" id="tl" title="Last four characters of the key">'+(S.key.trim()&&!S.demo?mask(S.key):(S.demo?'demo':'no key'))+'</span></div></div>'+
+ '<div class="field"><label for="tr">Plan rate limit (all /v3/loyalty calls)</label><select id="tr"><option value="600"'+(S.tierRate==='600'?' selected':'')+'>Starter: 600 / hour</option><option value="1200"'+(S.tierRate==='1200'?' selected':'')+'>Business: 1,200 / hour</option><option value="3600"'+(S.tierRate==='3600'?' selected':'')+'>Enterprise: 3,600 / hour</option></select></div></div>'+
+ '<div class="grid2"><div class="field"><label for="cap">Max API calls per hour (optional)</label><input type="text" id="cap" inputmode="numeric" placeholder="empty = 95% of the plan rate" value="'+esc(S.cap)+'"></div>'+
+ '<div class="field"><label for="wt">Wait after a rate limit (minutes)</label><input type="text" id="wt" inputmode="decimal" placeholder="60" value="'+esc(S.wait)+'"></div></div>'+
+ '<p class="muted">Calls are sequential and spread evenly at that rate. If Brevo answers 429, the whole run pauses (for the reset time Brevo reports, or the wait above if the browser cannot read it) and then resumes. Rate limits come from Brevo\'s <a class="ink" href="https://developers.brevo.com/changelog" target="_blank" rel="noopener">changelog of 2026-02-27</a>.</p>'+
+ '<div class="row"><button class="btn primary" data-act="load" '+(S.busy?'disabled':'')+'>Load programs</button><button class="btn" data-act="demo" '+(S.busy?'disabled':'')+'>Try with demo data</button><button class="btn" data-act="clear">Clear key and results</button></div><div id="flash" role="status"></div>'+
+ (S.progMsg?'<div class="note">'+esc(S.progMsg)+' '+(S.busy==='programs'?'<button class="btn sm" data-act="stop">Stop</button>':'')+'</div>':'')+
+ '<div id="status"></div>'+(cards?'<div class="grid2">'+cards+'</div>':'');
+ renderStatus();
+}
+function renderStatus(){
+ var el=$('#status');if(!el)return;var left=S.cool?Math.max(0,Math.ceil((S.cool-Date.now())/1000)):0;
+ el.innerHTML=S.calls?'<div class="sub"><b>'+esc(S.label||'Account')+'</b> '+(S.demo?'(demo)':'<span class="mono">'+mask(S.key)+'</span>')+' · '+fmt(S.calls)+' API call(s) so far'+(S.rl&&S.rl.limit!=null?' · limit seen: '+S.rl.limit:'')+(left?' <span class="cool">Rate limit reached: paused, resuming in '+(left>=120?Math.round(left/60)+' min':left+' s')+'</span>':'')+'</div>':'';
+}
+function flash(m){var f=$('#flash');if(f){f.textContent=m;setTimeout(function(){if(f.textContent===m)f.textContent=''},4000)}}
+
+/* ---------- contacts: list ID, contact IDs, emails or loyalty subscription IDs ---------- */
+function activeProgs(){return S.programs.filter(function(p){return p.state==='active'&&p.on})}
+function parseIds(t){var o=[];String(t||'').split(/[\s,;]+/).forEach(function(x){if(/^\d+$/.test(x)&&+x>0)o.push(+x)});return o}
+async function resolveContacts(){
+ S.stop=false;S.busy='resolve';setGap();S.contacts=[];S.unresolved=[];S.resolveMsg='Resolving…';renderContacts();
+ var seen={},out=[];function add(id,src){if(!seen[id]){seen[id]=1;out.push({id:id,src:src})}}
+ var lid=S.listId.trim();
+ if(lid){
+  if(!/^\d+$/.test(lid)){S.resolveMsg='The list ID must be a number.';S.busy='';renderContacts();return}
+  var off=0,total=null;
+  while(!S.stop){
+   S.resolveMsg='Reading list '+lid+' ('+out.length+(total!=null?' of '+total:'')+' contacts)…';renderContacts();
+   var r=await api('GET','/contacts/lists/'+lid+'/contacts?limit=500&offset='+off);
+   if(!r.ok){S.resolveMsg='Could not read list '+lid+': '+errMsg(r)+' (HTTP '+r.status+').';S.busy='';renderContacts();return}
+   var cs=(r.data&&r.data.contacts)||[];total=r.data&&r.data.count!=null?r.data.count:cs.length;
+   cs.forEach(function(c){if(c&&c.id)add(c.id,'list')});off+=500;
+   if(!cs.length||off>=total)break;
+  }
+ }
+ parseIds(S.idsText).forEach(function(id){add(id,'id')});
+ var toks=String(S.mixText||'').split(/[\s,;]+/).filter(Boolean),unres=[];
+ for(var i=0;i<toks.length&&!S.stop;i++){
+  var tk=toks[i];
+  if(tk.indexOf('@')>0){
+   S.resolveMsg='Resolving email '+(i+1)+'/'+toks.length+'…';renderContacts();
+   var e=await api('GET','/contacts/'+encodeURIComponent(tk)+'?identifierType=email_id',null,'/contacts/{email}');
+   if(e.ok&&e.data&&e.data.id)add(e.data.id,'email');else unres.push('email #'+(i+1)+' ('+(e.status===404?'no such contact':errMsg(e))+')');
+  }else{
+   var ps=activeProgs();if(!ps.length){unres.push('subscription ID #'+(i+1)+' (load programs first)');continue}
+   S.resolveMsg='Resolving subscription ID '+(i+1)+'/'+toks.length+'…';renderContacts();
+   var hit=null;
+   for(var k=0;k<ps.length&&!hit&&!S.stop;k++){
+    var a=await api('GET','/loyalty/config/programs/'+ps[k].id+'/account-info?loyaltySubscriptionId='+encodeURIComponent(tk)+'&includeInternal=true',null,'/loyalty/config/programs/'+ps[k].id+'/account-info?loyaltySubscriptionId={id}');
+    if(a.ok&&a.data){var cid=(a.data.balance&&a.data.balance.contactId)||((a.data.tier||[])[0]&&a.data.tier[0].contactId);if(cid)hit=cid}
+   }
+   if(hit)add(hit,'subscription');else unres.push('subscription ID #'+(i+1)+' (not found in the selected programs)');
+  }
+ }
+ S.contacts=out;S.unresolved=unres;S.busy='';
+ S.resolveMsg=S.stop?'Stopped.':fmt(out.length)+' unique contact(s) resolved.';renderContacts();
+}
+function estimate(){
+ var ps=activeProgs().length,c=S.contacts.length,lo=c*ps,hi=c*ps*2,r=parseFloat(S.cap);if(!(r>0))r=parseFloat(S.tierRate)*0.95;
+ return {lo:lo,hi:hi,txt:'About '+fmt(lo)+' to '+fmt(hi)+' calls ('+c+' contact(s) × '+ps+' program(s), plus one voucher call per member), '+(S.demo?'instant in demo':dur(hi/r*3600000)+' at most')+'.'};
+}
+
+/* ---------- scan: account-info (+ vouchers for members) per contact and program ---------- */
+function rkey(pid,cid){return pid+':'+cid}
+function vId(v){return v.attributedRewardId||v.rewardAttributionId||v.attributionId||v.attributedRewardID||v.id||null}
+function vStatus(v){return v.status||v.state||(v.redeemedAt?'redeemed':'')||'unknown'}
+function vName(v){return v.rewardName||v.name||(v.reward&&v.reward.name)||v.rewardId||''}
+function vCode(v){return v.code||v.voucherCode||(v.voucher&&v.voucher.code)||''}
+async function scanPair(pid,cid){
+ var row={key:rkey(pid,cid),cid:cid,pid:pid,member:false,subId:'',since:'',balances:[],tiers:[],vouchers:[],err:'',checked:false};
+ var r=await api('GET','/loyalty/config/programs/'+pid+'/account-info?contactId='+cid+'&includeInternal=true');
+ if(r.stopped)return null;
+ if(r.status===404||(r.ok&&!(r.data&&r.data.membership))){return row}
+ if(!r.ok){row.err=errMsg(r)+' (HTTP '+r.status+')';return row}
+ var d=r.data;row.member=true;row.subId=d.membership.loyaltySubscriptionId||'';row.since=d.membership.createdAt||'';
+ row.balances=((d.balance&&d.balance.balances)||[]).map(function(b){return {id:b.balanceDefinitionId,name:b.balanceDefinitionName||b.balanceDefinitionId,value:Number(b.value)}});
+ var tr=Array.isArray(d.tier)?d.tier:(d.tier?[d.tier]:[]);
+ row.tiers=tr.map(function(t){return {tierId:t.tierId,tierName:t.tierName||t.tierId,groupId:t.groupId,groupName:t.groupName||t.groupId}});
+ var v=await api('GET','/loyalty/offer/programs/'+pid+'/vouchers?contactId='+cid);
+ if(v.stopped)return null;
+ if(v.ok)row.vouchers=((v.data&&v.data.contactRewards)||[]);else row.err='vouchers: '+errMsg(v)+' (HTTP '+v.status+')';
+ return row;
+}
+async function scan(){
+ var ps=activeProgs();
+ if(!S.contacts.length){flash('Resolve contacts first.');return}
+ if(!ps.length){flash('Load programs first (tab 1) and include at least one.');return}
+ S.stop=false;S.busy='scan';setGap();S.rows=[];S.diff=null;S.plan=null;S.runState='idle';S.scanDone=0;S.scanTotal=S.contacts.length*ps.length;S.scanMsg='';renderContacts();
+ var n=0;
+ for(var i=0;i<S.contacts.length&&!S.stop;i++){
+  for(var k=0;k<ps.length&&!S.stop;k++){
+   var row=await scanPair(ps[k].id,S.contacts[i].id);if(!row)break;
+   S.rows.push(row);S.scanDone++;if(++n%5===0)renderInv();
+  }
+ }
+ S.busy='';S.scanMsg=S.stop?'Stopped after '+S.scanDone+' of '+S.scanTotal+'.':'Scan finished: '+S.rows.filter(function(r){return r.member}).length+' membership(s) found in '+S.scanTotal+' contact × program pair(s).';
+ initVSel();renderContacts();renderActions();
+}
+function initVSel(){S.rows.forEach(function(r){r.vouchers.forEach(function(v){var s=vStatus(v);if(!(s in S.act.vSel))S.act.vSel[s]=true})})}
+function shown(){
+ var t=S.fText.trim();
+ return S.rows.filter(function(r){if(!S.fNon&&!r.member)return false;if(S.fProg&&r.pid!==S.fProg)return false;if(t&&String(r.cid).indexOf(t)<0)return false;return true});
+}
+function balText(r){return r.balances.map(function(b){return '<span class="tag">'+esc(b.name)+': <b>'+esc(b.value)+'</b></span>'}).join('')||'<span class="muted">none</span>'}
+function tierText(r){return r.tiers.map(function(t){return '<span class="tag">'+esc(t.groupName)+': <b>'+esc(t.tierName)+'</b></span>'}).join('')||'<span class="muted">none</span>'}
+function vText(r){
+ if(!r.vouchers.length)return '<span class="muted">0</span>';
+ var by={};r.vouchers.forEach(function(v){var s=vStatus(v);by[s]=(by[s]||0)+1});
+ return '<b>'+r.vouchers.length+'</b> '+Object.keys(by).map(function(s){return '<span class="tag">'+esc(s)+' ×'+by[s]+'</span>'}).join('')+'<details class="raw"><summary>raw</summary><pre class="raw">'+esc(jt(r.vouchers))+'</pre></details>';
+}
+function renderInv(){
+ var el=$('#inv');if(!el)return;
+ var pb=$('#prog');if(pb)pb.innerHTML=S.busy==='scan'?'<div class="note">Scanning '+S.scanDone+' / '+S.scanTotal+' <button class="btn sm" data-act="stop">Stop</button><div class="bar"><i style="width:'+Math.round(S.scanDone/Math.max(1,S.scanTotal)*100)+'%"></i></div></div>':(S.scanMsg?'<div class="note ok">'+esc(S.scanMsg)+'</div>':'');
+ if(!S.rows.length){el.innerHTML='';return}
+ var rows=shown(),sel=S.rows.filter(function(r){return r.checked}).length;
+ var opts='<option value="">All programs</option>'+S.programs.filter(function(p){return p.state==='active'}).map(function(p){return '<option value="'+esc(p.id)+'"'+(S.fProg===p.id?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
+ el.innerHTML='<div class="row"><select id="fp" aria-label="Filter by program">'+opts+'</select><input type="text" id="ft" placeholder="contact ID contains" aria-label="Filter by contact ID" value="'+esc(S.fText)+'"><label class="radio"><input type="checkbox" id="fn" '+(S.fNon?'checked':'')+'> show non-members</label><button class="btn sm" data-act="selall">Select all shown</button><button class="btn sm" data-act="selnone">Clear selection</button><span class="muted">'+rows.length+' shown · <b>'+sel+'</b> selected</span></div>'+
+ '<div class="tablewrap"><table class="mx"><thead><tr><th></th><th>Contact</th><th>Program</th><th>Subscription</th><th>Balances</th><th>Tiers</th><th>Vouchers</th></tr></thead><tbody>'+
+ (rows.length?rows.slice(0,1000).map(function(r){return '<tr class="'+(r.member?'':'off')+'"><td>'+(r.member?'<input type="checkbox" data-sel="'+esc(r.key)+'" aria-label="Select contact '+esc(r.cid)+'" '+(r.checked?'checked':'')+'>':'')+'</td><td class="mono">'+esc(r.cid)+'</td><td>'+esc(pname(r.pid))+'</td><td>'+(r.member?'<span class="chip ok">member</span><div class="sub mono">'+esc(r.subId)+'</div><div class="sub">since '+esc((r.since||'').slice(0,10))+'</div>':(r.err?'<span class="chip bad">error</span><div class="sub" style="color:var(--bad)">'+esc(r.err)+'</div>':'<span class="chip mute">not a member</span>'))+(r.member&&r.err?'<div class="sub" style="color:var(--bad)">'+esc(r.err)+'</div>':'')+'</td><td>'+(r.member?balText(r):'')+'</td><td>'+(r.member?tierText(r):'')+'</td><td>'+(r.member?vText(r):'')+'</td></tr>'}).join('')+(rows.length>1000?'<tr><td colspan="7" class="muted">First 1,000 rows shown. Use the filters.</td></tr>':''):'<tr><td colspan="7" class="empty">Nothing to show with these filters.</td></tr>')+'</tbody></table></div>'+
+ '<p class="muted">Subscription has no status in the Brevo API: a contact is either a member of the program or not. Voucher fields are read defensively; open “raw” to see exactly what Brevo returns.</p>';
+}
+function renderContacts(){
+ var el=$('#p-contacts');if(!el)return;
+ var busy=!!S.busy,e=S.contacts.length?estimate():null;
+ el.innerHTML='<div><h2>Contacts</h2><p class="muted">Give any mix of the three sources; they are merged and deduplicated. A list is read page by page (500 contacts per call).</p></div>'+
+ '<div class="grid2"><div class="field"><label for="li">Brevo list ID</label><input type="text" id="li" inputmode="numeric" placeholder="e.g. 12" autocomplete="off" value="'+esc(S.listId)+'"></div></div>'+
+ '<div class="field"><label for="ids">Brevo contact IDs (comma or line separated)</label><textarea id="ids" spellcheck="false" placeholder="123456&#10;123457">'+esc(S.idsText)+'</textarea></div>'+
+ '<div class="field"><label for="mix">Emails or loyalty subscription IDs (comma or line separated)</label><textarea id="mix" spellcheck="false" placeholder="name@example.com&#10;559343051">'+esc(S.mixText)+'</textarea></div>'+
+ '<p class="muted">Emails are resolved with the Contacts API and never written to the history. Subscription IDs are searched in each selected program (the lookup by subscription ID is not confirmed yet on a real account).</p>'+
+ '<div class="row"><button class="btn" data-act="resolve" '+(busy?'disabled':'')+'>Resolve contacts</button><button class="btn primary" data-act="scan" '+(busy||!S.contacts.length?'disabled':'')+'>Scan Loyalty objects</button></div>'+
+ (S.resolveMsg?'<div class="note">'+esc(S.resolveMsg)+(S.busy==='resolve'?' <button class="btn sm" data-act="stop">Stop</button>':'')+'</div>':'')+
+ (S.unresolved.length?'<div class="note warn">Not resolved: '+esc(S.unresolved.join(' · '))+'</div>':'')+
+ (e?'<div class="note">'+esc(e.txt)+'</div>':'')+'<div id="status"></div><div id="prog"></div><div id="inv" style="display:flex;flex-direction:column;gap:12px"></div>';
+ renderStatus();renderInv();
+}
+
+/* ---------- actions and plan ---------- */
+function initMove(){
+ var a=S.act,ps=S.programs.filter(function(p){return p.state==='active'&&p.groups.length});
+ if(!ps.length){a.moveP=a.moveG=a.moveT='';return}
+ if(!ps.filter(function(p){return p.id===a.moveP})[0])a.moveP=ps[0].id;
+ var p=prog(a.moveP);if(!p.groups.filter(function(g){return g.id===a.moveG})[0])a.moveG=p.groups[0].id;
+ var ts=groupTiers(p,a.moveG);if(!ts.filter(function(t){return t.id===a.moveT})[0])a.moveT=ts[0]?ts[0].id:'';
+}
+function selRows(){return S.rows.filter(function(r){return r.checked&&r.member})}
+function buildPlan(){
+ var rows=selRows(),a=S.act,steps=[],skip={vouchers:0,balances:0,tiers:0};
+ if(a.v){
+  var byP={};
+  rows.forEach(function(r){r.vouchers.forEach(function(v){
+   var s=vStatus(v),id=vId(v);
+   if(!a.vSel[s])return;
+   if(!id){skip.vouchers++;return}
+   (byP[r.pid]=byP[r.pid]||[]).push({id:String(id),cid:r.cid})
+  })});
+  Object.keys(byP).forEach(function(pid){chunk(byP[pid],REVOKE_CHUNK).forEach(function(c){
+   steps.push({phase:1,label:'Revoke vouchers',pid:pid,kind:'revoke',ids:c.map(function(x){return x.id}),pairs:c.map(function(x){return rkey(pid,x.cid)}),cids:c.map(function(x){return x.cid}),
+    method:'DELETE',path:'/loyalty/offer/programs/'+pid+'/rewards/revoke?attributedRewardIds='+c.map(function(x){return x.id}).join(','),note:c.length+' voucher(s)'})
+  })});
+ }
+ if(a.b){
+  rows.forEach(function(r){r.balances.forEach(function(b){
+   if(!(b.value!==0)||isNaN(b.value)){skip.balances++;return}
+   steps.push({phase:2,label:'Reset balance to 0',pid:r.pid,cid:r.cid,kind:'reset',bdid:b.id,bname:b.name,pairs:[r.key],cids:[r.cid],
+    method:'POST',path:'/loyalty/balance/programs/'+r.pid+'/transactions',body:{contactId:r.cid,balanceDefinitionId:b.id,amount:-b.value,autoComplete:true,meta:{reason:'gear-reset'}},note:b.name+': '+b.value+' → 0 (re-read just before sending)'})
+  })});
+ }
+ if(a.tier==='reset'){
+  rows.forEach(function(r){r.tiers.forEach(function(t){
+   var p=prog(r.pid),g=p&&p.groups.filter(function(x){return x.id===t.groupId})[0],entry=g&&g.order[0];
+   if(!entry||t.tierId===entry){skip.tiers++;return}
+   steps.push({phase:3,label:'Reset tier to entry',pid:r.pid,cid:r.cid,kind:'tier',pairs:[r.key],cids:[r.cid],method:'POST',path:'/loyalty/tier/programs/'+r.pid+'/contacts/'+r.cid+'/tiers/'+entry,note:t.groupName+': '+t.tierName+' → '+tierName(r.pid,entry)})
+  })});
+ }
+ if(a.tier==='move'&&a.moveP&&a.moveG&&a.moveT){
+  rows.forEach(function(r){
+   if(r.pid!==a.moveP)return;
+   var cur=r.tiers.filter(function(t){return t.groupId===a.moveG})[0];
+   if(cur&&cur.tierId===a.moveT){skip.tiers++;return}
+   steps.push({phase:3,label:'Move tier',pid:r.pid,cid:r.cid,kind:'tier',pairs:[r.key],cids:[r.cid],method:'POST',path:'/loyalty/tier/programs/'+r.pid+'/contacts/'+r.cid+'/tiers/'+a.moveT,note:(cur?cur.groupName+': '+cur.tierName:'no tier in this group')+' → '+tierName(r.pid,a.moveT)})
+  });
+ }
+ if(a.sub){
+  rows.forEach(function(r){steps.push({phase:4,label:'Delete subscription',pid:r.pid,cid:r.cid,kind:'sub',pairs:[r.key],cids:[r.cid],method:'DELETE',path:'/loyalty/config/programs/'+r.pid+'/contact/'+r.cid,note:'subscription '+r.subId})})
+ }
+ steps.forEach(function(s,i){s.n=i+1;s.state='planned';s.msg=''});
+ S.plan={steps:steps,skip:skip,rows:rows.length,built:new Date().toLocaleTimeString('fr-FR')};S.confirm='';S.runState='planned';S.diff=null;renderActions();
+}
+function planJson(){
+ return JSON.stringify({generatedBy:'Loyalty Member Cleanup v0.1',account:S.label,dryRun:true,note:'No key included. Requests are sent in this order.',steps:S.plan.steps.map(function(s){return {n:s.n,action:s.label,program:pname(s.pid),request:s.method+' '+s.path,body:s.body||null,note:s.note}})},null,2);
+}
+function actCounts(){
+ var rows=selRows(),c={rows:rows.length,v:0,b:0,s:rows.length};
+ rows.forEach(function(r){r.vouchers.forEach(function(v){if(S.act.vSel[vStatus(v)])c.v++});r.balances.forEach(function(b){if(b.value)c.b++})});return c;
+}
+function renderActions(){
+ var el=$('#p-actions');if(!el)return;
+ if(!S.rows.length){el.innerHTML='<div class="empty">Load programs, resolve contacts and scan them first (tabs 1 and 2). Then tick the rows to clean in the inventory.</div>';return}
+ var c=actCounts(),a=S.act,sts=Object.keys(a.vSel);
+ var vs=sts.length?sts.map(function(s){return '<label class="radio"><input type="checkbox" data-vs="'+esc(s)+'" '+(a.vSel[s]?'checked':'')+'> '+esc(s)+'</label>'}).join(''):'<span class="muted">No voucher found in the scanned rows.</span>';
+ var ps=S.programs.filter(function(p){return p.state==='active'&&p.groups.length}),mp=prog(a.moveP);
+ var mpS=ps.map(function(p){return '<option value="'+esc(p.id)+'"'+(a.moveP===p.id?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
+ var mgS=mp?mp.groups.map(function(g){return '<option value="'+esc(g.id)+'"'+(a.moveG===g.id?' selected':'')+'>'+esc(g.name)+'</option>'}).join(''):'';
+ var mtS=mp?groupTiers(mp,a.moveG).map(function(t){return '<option value="'+esc(t.id)+'"'+(a.moveT===t.id?' selected':'')+'>'+esc(t.name)+(t.min!=null?' (≥ '+esc(t.min)+')':'')+'</option>'}).join(''):'';
+ var h='<div><h2>Actions</h2><p class="muted">They apply to the <b>'+c.rows+'</b> row(s) ticked in the inventory. The plan always runs in this order: vouchers, balances, tiers, then subscriptions.</p></div>'+
+ '<div class="act"><label class="radio"><input type="checkbox" id="av" '+(a.v?'checked':'')+'> <b>Revoke vouchers</b> <span class="muted">('+c.v+' matching voucher(s))</span></label><div class="row">'+vs+'</div><div class="sub">Uses the reward attribution ID of each voucher. Revoke is not confirmed yet: it may remove a voucher or only mark it revoked.</div></div>'+
+ '<div class="act"><label class="radio"><input type="checkbox" id="ab" '+(a.b?'checked':'')+'> <b>Reset balances to 0</b> <span class="muted">('+c.b+' non-zero balance(s))</span></label><div class="sub">Balances are read-only in Brevo, so this sends a completed debit of the current value (re-read just before sending). Balance limits can refuse a debit with 422; each failure is reported.</div></div>'+
+ '<div class="act"><b>Tiers</b><label class="radio"><input type="radio" name="at" value="none" '+(a.tier==='none'?'checked':'')+'> No tier action</label>'+
+ '<label class="radio"><input type="radio" name="at" value="reset" '+(a.tier==='reset'?'checked':'')+'> Reset to the entry tier of each group the contact is in</label>'+
+ '<label class="radio"><input type="radio" name="at" value="move" '+(a.tier==='move'?'checked':'')+'> Move straight to a chosen tier</label>'+
+ (a.tier==='move'?(ps.length?'<div class="row"><select id="mp" aria-label="Program">'+mpS+'</select><select id="mg" aria-label="Tier group">'+mgS+'</select><select id="mt" aria-label="Target tier">'+mtS+'</select></div><div class="sub">Applies to ticked rows of that program only. Tiers are listed in the group\'s ranking order. Brevo may re-evaluate a manual tier later (for example on tier anniversary).</div>':'<div class="sub">No program with tier groups was read.</div>'):'')+'</div>'+
+ '<div class="act"><label class="radio"><input type="checkbox" id="as" '+(a.sub?'checked':'')+'> <b>Delete subscription</b> <span class="muted">('+c.s+' membership(s))</span></label><div class="sub">Ends the contact\'s own subscription in the program. Whether balances, tier and vouchers go with it is not documented; they are handled first.</div></div>'+
+ '<label class="radio"><input type="checkbox" id="dry" '+(S.dry?'checked':'')+'> Dry run (build and show the plan, send nothing)</label>'+
+ '<div class="row"><button class="btn primary" data-act="plan" '+(S.busy||!c.rows||(!a.v&&!a.b&&a.tier==='none'&&!a.sub)?'disabled':'')+'>Build plan</button></div><div id="status"></div>';
+ if(S.plan)h+=planHtml();
+ el.innerHTML=h;renderStatus();
+}
+function planHtml(){
+ var P=S.plan,n=P.steps.length,sk=P.skip,live=!S.dry&&n>0,run=S.runState;
+ var cnt={};P.steps.forEach(function(s){cnt[s.label]=(cnt[s.label]||0)+1});
+ var summary=Object.keys(cnt).map(function(k){return esc(k)+': <b>'+cnt[k]+'</b>'}).join(' · ')||'nothing to do';
+ var h='<div><h2>Plan</h2><p class="muted">Built at '+esc(P.built)+' from '+P.rows+' ticked row(s). '+summary+(sk.vouchers||sk.balances||sk.tiers?' · skipped as no-op: '+(sk.balances?sk.balances+' zero balance(s) ':'')+(sk.tiers?sk.tiers+' tier(s) already at target ':'')+(sk.vouchers?sk.vouchers+' voucher(s) without a readable ID':'')+'.':'')+'</p></div>';
+ if(n){
+  h+='<div class="tablewrap"><table class="mx"><thead><tr><th>#</th><th>Action</th><th>Contact</th><th>Program</th><th>Request</th><th>Result</th></tr></thead><tbody>'+P.steps.slice(0,500).map(function(s){
+   var chip=s.state==='ok'?'<span class="chip ok">done</span>':s.state==='failed'?'<span class="chip bad">failed</span>':s.state==='skipped'?'<span class="chip warn">skipped</span>':s.state==='sending'?'<span class="chip info">sending</span>':'<span class="chip mute">planned</span>';
+   return '<tr><td class="n">'+s.n+'</td><td>'+esc(s.label)+'<div class="sub">'+esc(s.note)+'</div></td><td class="mono">'+(s.cids.length>1?esc(s.cids.length+' contacts'):esc(s.cids[0]))+'</td><td>'+esc(pname(s.pid))+'</td><td><code>'+esc(s.method+' '+s.path.replace(/(attributedRewardIds=)(.{40}).*/,'$1$2…'))+'</code>'+(s.body?'<div class="sub mono">'+esc(JSON.stringify(s.body))+'</div>':'')+'</td><td>'+chip+(s.msg?'<div class="sub">'+esc(s.msg)+'</div>':'')+'</td></tr>'}).join('')+(n>500?'<tr><td colspan="6" class="muted">First 500 of '+n+' steps shown. Download the plan for the full list.</td></tr>':'')+'</tbody></table></div>'+
+  '<div class="row"><button class="btn sm" data-act="dl">Download plan (JSON)</button></div>';
+ }
+ if(!n)h+='<div class="note">Nothing to do for the ticked rows with these actions.</div>';
+ else if(S.dry)h+='<div class="note warn"><b>Dry run.</b> '+n+' request(s) would be sent. Nothing was sent. Untick “Dry run” to unlock the run.</div>';
+ else if(run==='planned'){
+  var est=n/Math.max(1,(parseFloat(S.cap)>0?parseFloat(S.cap):parseFloat(S.tierRate)*0.95))*3600000;
+  h+='<div class="confirm"><div><b style="color:var(--bad)">This sends '+n+' write request(s) to the real Loyalty API of “'+esc(S.label)+'”.</b><div class="sub">'+summary+'. Brevo has no undo for deleted subscriptions or revoked vouchers. '+(S.demo?'Demo account: nothing leaves this page.':'Writes are not verified on real accounts yet: try one test contact first (see the limit below). About '+dur(est)+'.')+'</div></div>'+
+  '<div class="field" style="max-width:360px"><label for="ln">Limit this run to the first N requests (optional)</label><input type="text" id="ln" inputmode="numeric" placeholder="empty = all '+n+'" value="'+esc(S.limitN)+'"></div>'+
+  '<div class="row"><input type="text" id="cf" aria-label="Type DELETE to confirm" placeholder="Type DELETE to confirm" autocomplete="off" spellcheck="false" value="'+esc(S.confirm)+'"><button class="btn danger" id="go" data-act="go" '+(S.confirm==='DELETE'?'':'disabled')+'>Run</button></div></div>';
+ }
+ if(run==='running')h+='<div class="note">Running. <button class="btn sm" data-act="stop">Stop</button> Requests already sent cannot be undone.</div>';
+ if(run==='rescan')h+='<div class="note">Run finished. Re-reading the affected contacts to compare…</div>';
+ if(S.diff)h+=diffHtml();
+ return h;
+}
+function summ(r){return !r?'?':(!r.member?'not a member':'bal '+(r.balances.map(function(b){return b.name+' '+b.value}).join(', ')||'-')+' · tiers '+(r.tiers.map(function(t){return t.groupName+': '+t.tierName}).join(', ')||'-')+' · vouchers '+r.vouchers.length)}
+function diffHtml(){
+ var d=S.diff,done=S.plan.steps.filter(function(s){return s.state==='ok'}).length,fail=S.plan.steps.filter(function(s){return s.state==='failed'}).length,sk=S.plan.steps.filter(function(s){return s.state==='skipped'}).length;
+ var ch=d.filter(function(x){return x.b!==x.a}).length;
+ return '<div><h2>After the run</h2><p class="muted"><b>'+done+'</b> done · <b>'+fail+'</b> failed · <b>'+sk+'</b> skipped. '+ch+' of '+d.length+' contact × program pair(s) changed.</p></div>'+
+ '<div class="tablewrap"><table class="mx"><thead><tr><th>Contact</th><th>Program</th><th>Before</th><th>After</th></tr></thead><tbody>'+d.map(function(x){return '<tr class="'+(x.b!==x.a?'chg':'')+'"><td class="mono">'+esc(x.cid)+'</td><td>'+esc(pname(x.pid))+'</td><td class="sub">'+esc(x.b)+'</td><td class="sub">'+esc(x.a)+'</td></tr>'}).join('')+'</tbody></table></div>';
+}
+async function runPlan(){
+ var P=S.plan;if(!P||S.dry||S.confirm!=='DELETE'||S.runState!=='planned')return;
+ var steps=P.steps.slice(),lim=parseInt(S.limitN,10);if(lim>0)steps=steps.slice(0,lim);
+ S.stop=false;S.busy='run';S.runState='running';setGap();
+ var before={};S.rows.forEach(function(r){before[r.key]=summ(r)});
+ var failed={},affected={};
+ log('info','Live run started','-',0,steps.length+' request(s) of '+P.steps.length+(lim>0?' (limited to the first '+lim+')':''));
+ renderActions();
+ for(var i=0;i<steps.length&&!S.stop;i++){
+  var s=steps[i];s.state='sending';renderActions();
+  s.pairs.forEach(function(k){affected[k]=1});
+  if(s.kind==='sub'&&failed[s.pairs[0]]){s.state='skipped';s.msg='an earlier step for this contact failed';continue}
+  var r;
+  if(s.kind==='reset'){
+   var cur=await api('GET','/loyalty/balance/programs/'+s.pid+'/subscriptions/'+s.cid+'/balances?includeInternal=true');
+   if(cur.stopped){s.state='planned';break}
+   if(!cur.ok){s.state='failed';s.msg='could not re-read the balance: '+errMsg(cur);failed[s.pairs[0]]=1;continue}
+   var b=((cur.data&&cur.data.balance)||[]).filter(function(x){return x.balanceDefinitionId===s.bdid})[0],v=b?Number(b.value):0;
+   if(!v){s.state='skipped';s.msg='balance is already 0';continue}
+   s.body.amount=-v;r=await api('POST',s.path,s.body);
+  }else r=await api(s.method,s.path,s.body||null);
+  if(r.stopped){s.state='planned';break}
+  if(r.ok){s.state='ok';s.msg=''}else{s.state='failed';s.msg=errMsg(r)+' (HTTP '+r.status+')';s.pairs.forEach(function(k){failed[k]=1})}
+  if(i%3===0)renderActions();
+ }
+ steps.forEach(function(s){if(s.state==='sending')s.state='planned'});
+ S.runState='rescan';renderActions();S.stop=false;
+ var keys=Object.keys(affected),out=[];
+ for(var j=0;j<keys.length;j++){
+  var rw=S.rows.filter(function(x){return x.key===keys[j]})[0];if(!rw)continue;
+  var nr=await scanPair(rw.pid,rw.cid);
+  if(nr){nr.checked=false;var ix=S.rows.indexOf(rw);S.rows[ix]=nr}
+  out.push({cid:rw.cid,pid:rw.pid,b:before[rw.key],a:summ(nr)});
+ }
+ S.diff=out;S.busy='';S.runState='done';S.confirm='';
+ log('info','Run finished','-',0,steps.filter(function(s){return s.state==='ok'}).length+' ok, '+steps.filter(function(s){return s.state==='failed'}).length+' failed, '+steps.filter(function(s){return s.state==='skipped'}).length+' skipped');
+ initVSel();renderActions();renderContacts();
+}
+
+/* ---------- history ---------- */
+function renderLogs(){
+ var el=$('#p-logs');if(!el)return;var cls={ok:'ok',warn:'warn',error:'bad',info:'info'};
+ el.innerHTML='<div><h2>History</h2><p class="muted">Every request. The key appears only as its last four characters, emails are never written, contact IDs are.</p></div><div class="row"><button class="btn sm" data-act="clearlog">Clear history</button></div>'+
+ (S.logs.length?S.logs.slice().reverse().slice(0,400).map(function(l){return '<details class="log"><summary><span class="mono muted">'+l.ts+'</span><span class="chip '+cls[l.level]+'">'+esc(l.status)+'</span><span class="mono">'+esc(l.req)+'</span></summary><pre>'+esc(jt(l.body))+'</pre></details>'}).join(''):'<div class="empty">No requests yet.</div>');
+}
+
+/* ---------- demo: simulated account with a points program and a cashback program, no network ---------- */
+var M=null;
+function demoStart(){
+ var pA='demo-points',pB='demo-cashback',iso=new Date().toISOString();
+ M={n:0,
+  programs:[{id:pA,name:'Demo Points',state:'active'},{id:pB,name:'Demo Cashback',state:'active'},{id:'demo-old',name:'Demo Old',state:'inactive'}],
+  bal:{},groups:{},tiers:{},members:{},
+  lists:{'12':[1001,1002,1003,1004]},emails:{'anna@demo.test':1001}};
+ M.bal[pA]=[{id:'bd-pts',name:'Points',unit:'POINTS'}];M.bal[pB]=[{id:'bd-cash',name:'Cashback',unit:'CASHBACK'}];
+ M.groups[pA]=[{id:'g-status',name:'Status',tierOrder:['t-bronze','t-silver','t-gold']},{id:'g-vip',name:'VIP',tierOrder:['t-std','t-vip']}];
+ M.groups[pB]=[{id:'g-cb',name:'Cashback level',tierOrder:['t-cb1','t-cb2']}];
+ M.tiers[pA]=[{id:'t-bronze',name:'Bronze',groupId:'g-status',min:0},{id:'t-silver',name:'Silver',groupId:'g-status',min:300},{id:'t-gold',name:'Gold',groupId:'g-status',min:800},{id:'t-std',name:'Standard',groupId:'g-vip',min:0},{id:'t-vip',name:'VIP',groupId:'g-vip',min:2000}];
+ M.tiers[pB]=[{id:'t-cb1',name:'Level 1',groupId:'g-cb',min:0},{id:'t-cb2',name:'Level 2',groupId:'g-cb',min:50}];
+ function mem(pid,cid,sub,bd,val,tiers,vs){M.members[pid+':'+cid]={subId:sub,since:iso,bal:(function(o){o[bd]=val;return o})({}),tiers:tiers,vouchers:vs}}
+ mem(pA,1001,'LTY-DEMO000001','bd-pts',450,{'g-status':'t-silver','g-vip':'t-std'},[{id:'va-1',rewardId:'r-bday',rewardName:'10% birthday',code:'BDAY10',status:'attributed',expiresAt:'2027-01-31'},{id:'va-2',rewardId:'r-free',rewardName:'Free shipping',code:'SHIP0',status:'redeemed'}]);
+ mem(pA,1002,'LTY-DEMO000002','bd-pts',1200,{'g-status':'t-gold','g-vip':'t-vip'},[{id:'va-3',rewardId:'r-bday',rewardName:'10% birthday',code:'BDAY10',status:'expired'}]);
+ mem(pB,1001,'CB-DEMO000001','bd-cash',12.5,{'g-cb':'t-cb1'},[]);
+ mem(pB,1003,'CB-DEMO000003','bd-cash',80,{'g-cb':'t-cb2'},[{id:'va-4',rewardId:'r-cb',rewardName:'5 EUR voucher',code:'CB5',status:'attributed'}]);
+ S.demo=true;S.key='';S.label='Demo account';
+ S.listId='12';S.idsText='1002';S.mixText='anna@demo.test';
+}
+function mockApi(method,path,body){
+ M.n++;
+ if(M.n%17===0)return {ok:false,status:429,data:{message:'Too many requests (demo)'},rl:{limit:3600,remaining:0,reset:1,known:true}};
+ var qi=path.indexOf('?'),p=qi<0?path:path.slice(0,qi),q={};
+ if(qi>=0)path.slice(qi+1).split('&').forEach(function(x){var s=x.split('=');q[s[0]]=decodeURIComponent(s[1]||'')});
+ var m,ok=function(d){return {ok:true,status:200,data:d}},nf=function(msg){return {ok:false,status:404,data:{message:msg||'Not found (demo)'}}};
+ if(method==='GET'&&p==='/loyalty/config/programs')return ok({items:M.programs.map(function(x){return {id:x.id,name:x.name,state:x.state}})});
+ if((m=p.match(/^\/loyalty\/config\/programs\/([^/]+)$/))&&method==='GET'){var pr=M.programs.filter(function(x){return x.id===m[1]})[0];return pr?ok({id:pr.id,name:pr.name,state:pr.state,pattern:'^DEMO-[0-9]{9}$'}):nf()}
+ if((m=p.match(/^\/loyalty\/balance\/programs\/([^/]+)\/balance-definitions$/)))return ok({items:M.bal[m[1]]||[]});
+ if((m=p.match(/^\/loyalty\/tier\/programs\/([^/]+)\/tier-groups$/)))return ok({items:(M.groups[m[1]]||[]).map(function(g){return {id:g.id,name:g.name,loyaltyProgramId:m[1],tierOrder:g.tierOrder,upgradeStrategy:'real_time',downgradeStrategy:'tier_anniversary'}})});
+ if((m=p.match(/^\/loyalty\/tier\/programs\/([^/]+)\/tiers$/)))return ok({items:(M.tiers[m[1]]||[]).map(function(t){return {id:t.id,name:t.name,groupId:t.groupId,accessConditions:[{balanceDefinitionId:(M.bal[m[1]][0]||{}).id,minimumValue:t.min}]}})});
+ if((m=p.match(/^\/loyalty\/config\/programs\/([^/]+)\/account-info$/))&&method==='GET'){
+  var pid=m[1],cid=q.contactId?+q.contactId:null,mb=null;
+  if(!cid&&q.loyaltySubscriptionId){Object.keys(M.members).forEach(function(k){if(k.indexOf(pid+':')===0&&M.members[k].subId===q.loyaltySubscriptionId){cid=+k.split(':')[1]}})}
+  mb=M.members[pid+':'+cid];if(!mb)return nf('membership not found (demo)');
+  return ok({loyaltyProgramName:pname(pid),membership:{loyaltySubscriptionId:mb.subId,createdAt:mb.since,updatedAt:mb.since},
+   balance:{loyaltyProgramId:pid,contactId:cid,balances:M.bal[pid].map(function(b){return {balanceDefinitionId:b.id,balanceDefinitionName:b.name,value:mb.bal[b.id]||0}})},
+   tier:Object.keys(mb.tiers).map(function(gid){var g=M.groups[pid].filter(function(x){return x.id===gid})[0],t=M.tiers[pid].filter(function(x){return x.id===mb.tiers[gid]})[0];return {tierId:t.id,tierName:t.name,loyaltyProgramId:pid,contactId:cid,groupId:gid,groupName:g.name}})});
+ }
+ if((m=p.match(/^\/loyalty\/offer\/programs\/([^/]+)\/vouchers$/))&&method==='GET'){var mv=M.members[m[1]+':'+q.contactId];var vs=mv?mv.vouchers:[];return ok({count:vs.length,contactId:+q.contactId,loyaltySubscriptionId:mv?mv.subId:'',loyaltyProgramId:m[1],contactRewards:vs})}
+ if((m=p.match(/^\/loyalty\/balance\/programs\/([^/]+)\/subscriptions\/(\d+)\/balances$/))){var mb2=M.members[m[1]+':'+m[2]];return mb2?ok({loyaltyProgramId:m[1],contactId:+m[2],balance:M.bal[m[1]].map(function(b){return {balanceDefinitionId:b.id,value:mb2.bal[b.id]||0}})}):nf()}
+ if(method==='POST'&&(m=p.match(/^\/loyalty\/balance\/programs\/([^/]+)\/transactions$/))){var mb3=M.members[m[1]+':'+body.contactId];if(!mb3)return {ok:false,status:422,data:{message:'Unprocessable (demo): not a member'}};mb3.bal[body.balanceDefinitionId]=Math.round(((mb3.bal[body.balanceDefinitionId]||0)+body.amount)*100)/100;return ok({id:'txn-demo',amount:body.amount,status:'completed'})}
+ if(method==='POST'&&(m=p.match(/^\/loyalty\/tier\/programs\/([^/]+)\/contacts\/(\d+)\/tiers\/([^/]+)$/))){var mb4=M.members[m[1]+':'+m[2]],tt=M.tiers[m[1]].filter(function(x){return x.id===m[3]})[0];if(!mb4||!tt)return nf();mb4.tiers[tt.groupId]=tt.id;return ok({})}
+ if(method==='DELETE'&&(m=p.match(/^\/loyalty\/config\/programs\/([^/]+)\/contact\/(\d+)$/))){if(!M.members[m[1]+':'+m[2]])return nf();delete M.members[m[1]+':'+m[2]];return {ok:true,status:204,data:{}}}
+ if(method==='DELETE'&&(m=p.match(/^\/loyalty\/offer\/programs\/([^/]+)\/rewards\/revoke$/))){var ids=(q.attributedRewardIds||'').split(',');Object.keys(M.members).forEach(function(k){if(k.indexOf(m[1]+':')===0)M.members[k].vouchers=M.members[k].vouchers.filter(function(v){return ids.indexOf(v.id)<0})});return {ok:true,status:204,data:{}}}
+ if(method==='GET'&&(m=p.match(/^\/contacts\/lists\/(\d+)\/contacts$/))){var l=M.lists[m[1]];if(!l)return nf('List not found (demo)');return ok({count:l.length,contacts:l.slice(+q.offset||0,(+q.offset||0)+(+q.limit||50)).map(function(id){return {id:id}})})}
+ if(method==='GET'&&(m=p.match(/^\/contacts\/([^/]+)$/))){var em=decodeURIComponent(m[1]);return M.emails[em]?ok({id:M.emails[em],email:em}):nf('Contact not found (demo)')}
+ return nf();
+}
+
+/* ---------- tabs and events ---------- */
+function showTab(){
+ ['acct','contacts','actions','logs'].forEach(function(t){$('#p-'+t).hidden=S.tab!==t});
+ document.querySelectorAll('#tabs button').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.tab===S.tab))});
+ if(S.tab==='logs')renderLogs();if(S.tab==='actions')renderActions();if(S.tab==='contacts')renderContacts();if(S.tab==='acct')renderAcct();
+}
+$('#tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.tab=b.dataset.tab;showTab()}});
+document.addEventListener('input',function(e){
+ var t=e.target;
+ if(t.id==='lb')S.label=t.value;
+ if(t.id==='ky'){S.key=t.value;S.demo=false;var tl=$('#tl');if(tl)tl.textContent=S.key.trim()?mask(S.key):'no key'}
+ if(t.id==='cap')S.cap=t.value;if(t.id==='wt')S.wait=t.value;
+ if(t.id==='li')S.listId=t.value;if(t.id==='ids')S.idsText=t.value;if(t.id==='mix')S.mixText=t.value;
+ if(t.id==='ft'){S.fText=t.value;renderInv();var f=$('#ft');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
+ if(t.id==='ln')S.limitN=t.value;
+ if(t.id==='cf'){S.confirm=t.value;var g=$('#go');if(g)g.disabled=S.confirm!=='DELETE'}
+});
+document.addEventListener('change',function(e){
+ var t=e.target,a=S.act;
+ if(t.id==='tr'){S.tierRate=t.value}
+ if(t.dataset&&t.dataset.prog){var p=prog(t.dataset.prog);if(p)p.on=t.checked}
+ if(t.dataset&&t.dataset.sel){var r=S.rows.filter(function(x){return x.key===t.dataset.sel})[0];if(r){r.checked=t.checked;renderInv();renderActions()}}
+ if(t.id==='fp'){S.fProg=t.value;renderInv()}
+ if(t.id==='fn'){S.fNon=t.checked;renderInv()}
+ if(t.id==='av'){a.v=t.checked;S.plan=null;renderActions()}
+ if(t.dataset&&t.dataset.vs){a.vSel[t.dataset.vs]=t.checked;S.plan=null;renderActions()}
+ if(t.id==='ab'){a.b=t.checked;S.plan=null;renderActions()}
+ if(t.id==='as'){a.sub=t.checked;S.plan=null;renderActions()}
+ if(t.name==='at'){a.tier=t.value;initMove();S.plan=null;renderActions()}
+ if(t.id==='mp'){a.moveP=t.value;a.moveG='';a.moveT='';initMove();S.plan=null;renderActions()}
+ if(t.id==='mg'){a.moveG=t.value;a.moveT='';initMove();S.plan=null;renderActions()}
+ if(t.id==='mt'){a.moveT=t.value;S.plan=null;renderActions()}
+ if(t.id==='dry'){S.dry=t.checked;S.confirm='';renderActions()}
+});
+document.addEventListener('click',function(e){
+ var b=e.target.closest('[data-act]');if(!b)return;var act=b.dataset.act,busy=!!S.busy;
+ if(act==='load'){if(!busy)loadPrograms()}
+ else if(act==='resolve'){if(!busy)resolveContacts()}
+ else if(act==='scan'){if(!busy)scan()}
+ else if(act==='plan'){if(!busy)buildPlan()}
+ else if(act==='go'){if(S.confirm==='DELETE'&&!S.dry&&S.runState==='planned')runPlan()}
+ else if(act==='stop'){S.stop=true}
+ else if(act==='selall'){shown().forEach(function(r){if(r.member)r.checked=true});S.plan=null;renderInv();renderActions()}
+ else if(act==='selnone'){S.rows.forEach(function(r){r.checked=false});S.plan=null;renderInv();renderActions()}
+ else if(act==='dl'){if(S.plan){var bl=new Blob([planJson()],{type:'application/json'}),u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download='loyalty-cleanup-plan.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}}
+ else if(act==='demo'){if(busy)return;demoStart();S.programs=[];S.rows=[];S.contacts=[];S.plan=null;S.diff=null;S.calls=0;S.logs=[];log('info','Demo data loaded','-',0,'Simulated account, no network calls. Untick Dry run to try the writes.');S.tab='acct';showTab();loadPrograms()}
+ else if(act==='clear'){if(busy)S.stop=true;S.key='';S.demo=false;S.programs=[];S.rows=[];S.contacts=[];S.plan=null;S.diff=null;S.confirm='';S.calls=0;S.progMsg='';S.resolveMsg='';S.scanMsg='';S.runState='idle';M=null;showTab();flash('Key and results cleared from memory.')}
+ else if(act==='clearlog'){S.logs=[];renderLogs()}
+});
+showTab();
+})();
+</script></body></html>
