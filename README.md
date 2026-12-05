@@ -14,3 +14,4 @@ local-proxy.py   (Loyalty API refuses browser origins: python3 local-proxy.py, t
 - API keys are typed in the page and kept in tab memory only. Never commit keys.
 - Add a tool: drop a self-contained HTML file in `modules/<module>/`, add a card in that module's `index.html`.
 - Deploy: Settings > Pages > Deploy from branch `main` / root. Set Pages visibility to private (organization members only).
+worker/loyalty-proxy-worker.js   (Cloudflare Worker relay for the Loyalty API; deploy once, paste its URL ending in /v3 in the Loyalty tool)
