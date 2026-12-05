@@ -80,7 +80,7 @@ footer{padding-top:24px;border-top:1px solid var(--line);font-size:14px;color:va
     <ul>
       <li>Use a Brevo v3 API key (xkeysib-) of the account to clean. Type it in the tool; it stays in tab memory and is never shown beyond its last four characters. Never paste keys in chat.</li>
       <li>All /v3/loyalty calls share one rate limit: 600 per hour (Starter), 1,200 (Business), 3,600 (Enterprise). The tool paces itself and pauses on 429.</li>
-      <li>Brevo's Loyalty API rejects calls made directly from a website (403 "invalid origin"). The tool therefore calls it through a relay you deploy once: <code>worker/loyalty-proxy-worker.js</code> (Cloudflare Worker). Paste its URL, ending in <code>/v3</code>, in the tool's "API base URL (relay)" field. The relay forwards only Loyalty and Contacts calls from this site and stores nothing. Without it, use demo mode or <code>python3 local-proxy.py</code>.</li>
+      <li>Brevo's Loyalty API rejects calls made directly from a website (403 "invalid origin"). The tool therefore calls it through the Gear relay (<code>worker/loyalty-proxy-worker.js</code>, a Cloudflare Worker), which is pre-set. The relay forwards only Loyalty calls and read-only Contacts calls from this site, requires a Brevo key, and stores nothing.</li>
       <li>Reads are confirmed on real accounts. The write calls (revoke, balance debit, tier assignment, subscription delete) are not verified yet: start with the demo, then a dry run, then one live write on a test contact using the run limit.</li>
       <li>Deleted subscriptions and revoked vouchers cannot be restored from the tool.</li>
     </ul>
