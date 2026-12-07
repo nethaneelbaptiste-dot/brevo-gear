@@ -67,7 +67,7 @@ var S={tab:'acct',label:'Account 1',key:'',base:(function(){try{return localStor
  listId:'',idsText:'',mixText:'',contacts:[],resolveMsg:'',unresolved:[],
  rows:[],scanMsg:'',scanDone:0,scanTotal:0,fProg:'',fText:'',fNon:false,
  act:{v:false,vSel:{},b:false,tier:'none',moveP:'',moveG:'',moveT:'',sub:false},
- dry:true,plan:null,confirm:'',limitN:'',runState:'idle',diff:null,logs:[]};
+ dry:true,plan:null,confirm:'',limitN:'',runState:'idle',diff:null,report:null,rEmails:true,rLang:'en',emails:{},logs:[]};
 
 /* ---------- logging: key as last four characters only, never emails, contact IDs allowed ---------- */
 function log(level,req,status,ms,body){S.logs.push({ts:new Date().toLocaleTimeString('fr-FR'),level:level,req:req,status:status,ms:ms,body:body});if(S.tab==='logs')renderLogs()}
@@ -199,7 +199,7 @@ async function resolveContacts(){
   if(tk.indexOf('@')>0){
    S.resolveMsg='Resolving email '+(i+1)+'/'+toks.length+'…';renderContacts();
    var e=await api('GET','/contacts/'+encodeURIComponent(tk)+'?identifierType=email_id',null,'/contacts/{email}');
-   if(e.ok&&e.data&&e.data.id)add(e.data.id,'email');else unres.push('email #'+(i+1)+' ('+(e.status===404?'no such contact':errMsg(e))+')');
+   if(e.ok&&e.data&&e.data.id){add(e.data.id,'email');S.emails[e.data.id]=e.data.email||tk}else unres.push('email #'+(i+1)+' ('+(e.status===404?'no such contact':errMsg(e))+')');
   }else{
    var ps=activeProgs();if(!ps.length){unres.push('subscription ID #'+(i+1)+' (load programs first)');continue}
    S.resolveMsg='Resolving subscription ID '+(i+1)+'/'+toks.length+'…';renderContacts();
@@ -245,7 +245,7 @@ async function scan(){
  var ps=activeProgs();
  if(!S.contacts.length){flash('Resolve contacts first.');return}
  if(!ps.length){flash('Load programs first (tab 1) and include at least one.');return}
- S.stop=false;S.busy='scan';setGap();S.rows=[];S.diff=null;S.plan=null;S.runState='idle';S.scanDone=0;S.scanTotal=S.contacts.length*ps.length;S.scanMsg='';renderContacts();
+ S.stop=false;S.busy='scan';setGap();S.rows=[];S.diff=null;S.report=null;S.plan=null;S.runState='idle';S.scanDone=0;S.scanTotal=S.contacts.length*ps.length;S.scanMsg='';renderContacts();
  var n=0;
  for(var i=0;i<S.contacts.length&&!S.stop;i++){
   for(var k=0;k<ps.length&&!S.stop;k++){
@@ -345,7 +345,7 @@ function buildPlan(){
   rows.forEach(function(r){steps.push({phase:4,label:'Delete subscription',pid:r.pid,cid:r.cid,kind:'sub',pairs:[r.key],cids:[r.cid],method:'DELETE',path:'/loyalty/config/programs/'+r.pid+'/contact/'+r.cid,note:'subscription '+r.subId})})
  }
  steps.forEach(function(s,i){s.n=i+1;s.state='planned';s.msg=''});
- S.plan={steps:steps,skip:skip,rows:rows.length,built:new Date().toLocaleTimeString('fr-FR')};S.confirm='';S.runState='planned';S.diff=null;renderActions();
+ S.plan={steps:steps,skip:skip,rows:rows.length,built:new Date().toLocaleTimeString('fr-FR')};S.confirm='';S.runState='planned';S.diff=null;S.report=null;renderActions();
 }
 function planJson(){
  return JSON.stringify({generatedBy:'Loyalty Member Cleanup v0.1',account:S.label,dryRun:true,note:'No key included. Requests are sent in this order.',steps:S.plan.steps.map(function(s){return {n:s.n,action:s.label,program:pname(s.pid),request:s.method+' '+s.path,body:s.body||null,note:s.note}})},null,2);
@@ -401,17 +401,103 @@ function planHtml(){
  return h;
 }
 function summ(r){return !r?'?':(!r.member?'not a member':'bal '+(r.balances.map(function(b){return b.name+' '+b.value}).join(', ')||'-')+' · tiers '+(r.tiers.map(function(t){return t.groupName+': '+t.tierName}).join(', ')||'-')+' · vouchers '+r.vouchers.length)}
+function snap(r){return !r?null:{member:!!r.member,subscriptionId:r.subId||'',since:r.since||'',balances:r.balances.map(function(b){return {name:b.name,value:b.value}}),tiers:r.tiers.map(function(t){return {group:t.groupName,tier:t.tierName}}),vouchers:r.vouchers.map(function(v){return {code:vCode(v)||'',reward:vName(v)||'',from:vFrom(v)}}),error:r.err||''}}
+function reportBar(){
+ if(!S.report)return '';
+ return '<div class="act"><b>Run report</b><div class="sub">Actions with date and time, plus a before and after snapshot of every Loyalty object of each contact × program pair. Contains no API key. Meant to be shared with the account owner.</div>'+
+ '<div class="row"><select id="rl" aria-label="Report language"><option value="en"'+(S.rLang==='en'?' selected':'')+'>English</option><option value="fr"'+(S.rLang==='fr'?' selected':'')+'>Français</option></select>'+
+ '<label class="radio"><input type="checkbox" id="re" '+(S.rEmails?'checked':'')+'> Include contact emails <span class="muted">(1 extra read per contact, kept only in the file)</span></label></div>'+
+ '<div class="row"><button class="btn primary" data-act="dlrep" data-fmt="html" '+(S.busy?'disabled':'')+'>Download report (HTML)</button><button class="btn sm" data-act="dlrep" data-fmt="json" '+(S.busy?'disabled':'')+'>Download report (JSON)</button><button class="btn sm" data-act="reread" '+(S.busy?'disabled':'')+'>Re-read the after state</button></div>'+
+ '<div class="sub">The after state was last read at '+esc(new Date(S.report.pairs.length?S.report.pairs[S.report.pairs.length-1].afterReadAt:S.report.endedAt).toLocaleTimeString('fr-FR'))+'. Tiers can be recalculated by Brevo a few minutes later: re-read before downloading if you want the settled state.</div></div>';
+}
 function diffHtml(){
  var d=S.diff,done=S.plan.steps.filter(function(s){return s.state==='ok'}).length,fail=S.plan.steps.filter(function(s){return s.state==='failed'}).length,sk=S.plan.steps.filter(function(s){return s.state==='skipped'}).length;
  var ch=d.filter(function(x){return x.b!==x.a}).length;
  return '<div><h2>After the run</h2><p class="muted"><b>'+done+'</b> done · <b>'+fail+'</b> failed · <b>'+sk+'</b> skipped. '+ch+' of '+d.length+' contact × program pair(s) changed.</p></div>'+
- '<div class="tablewrap"><table class="mx"><thead><tr><th>Contact</th><th>Program</th><th>Before</th><th>After</th></tr></thead><tbody>'+d.map(function(x){return '<tr class="'+(x.b!==x.a?'chg':'')+'"><td class="mono">'+esc(x.cid)+'</td><td>'+esc(pname(x.pid))+'</td><td class="sub">'+esc(x.b)+'</td><td class="sub">'+esc(x.a)+'</td></tr>'}).join('')+'</tbody></table></div>';
+ '<div class="tablewrap"><table class="mx"><thead><tr><th>Contact</th><th>Program</th><th>Before</th><th>After</th></tr></thead><tbody>'+d.map(function(x){return '<tr class="'+(x.b!==x.a?'chg':'')+'"><td class="mono">'+esc(x.cid)+'</td><td>'+esc(pname(x.pid))+'</td><td class="sub">'+esc(x.b)+'</td><td class="sub">'+esc(x.a)+'</td></tr>'}).join('')+'</tbody></table></div>'+reportBar();
+}
+/* ---------- run report (HTML for the account owner, JSON for the record) ---------- */
+var TT={en:{title:'Loyalty clean-up report',account:'Account',run:'Run',from:'from',to:'to',sum:'Summary',actions:'actions',done:'done',failed:'failed',skipped:'skipped',notex:'not executed',pairs:'contact × program pairs',contact:'Contact',program:'Program',member:'Member',notmember:'Not a member',before:'Before',after:'After',balances:'Balances',tiers:'Tiers',vouchers:'Vouchers',none:'none',sub:'Subscription',actTitle:'Actions',when:'Date and time',result:'Result',snapNote:'The “after” state was read at',snapNote2:'. Tiers may be recalculated by Brevo afterwards.',gen:'Generated by Brevo Gear on',noact:'No action on this pair.',limit:'Run limited to the first',requests:'requests',
+ act:{'Revoke vouchers':'Revoke vouchers','Reset balance to 0':'Reset balance to 0','Reset tier to entry':'Reset tier to entry level','Move tier':'Move tier','Delete subscription':'Delete subscription'},st:{done:'done',failed:'failed',skipped:'skipped','not executed':'not executed'},vfmt:function(n){return n+' voucher(s) revoked'},from2:'from'},
+ fr:{title:'Compte-rendu du nettoyage Loyalty',account:'Compte',run:'Exécution',from:'du',to:'au',sum:'Synthèse',actions:'actions',done:'effectuées',failed:'en échec',skipped:'ignorées',notex:'non exécutées',pairs:'couples contact × programme',contact:'Contact',program:'Programme',member:'Membre',notmember:'Non membre',before:'Avant',after:'Après',balances:'Soldes',tiers:'Tiers',vouchers:'Vouchers',none:'aucun',sub:'Abonnement',actTitle:'Actions',when:'Date et heure',result:'Résultat',snapNote:'L’état « après » a été relevé à',snapNote2:'. Les tiers peuvent être recalculés ensuite par Brevo.',gen:'Généré par Brevo Gear le',noact:'Aucune action sur ce couple.',limit:'Exécution limitée aux',requests:'premières requêtes',
+ act:{'Revoke vouchers':'Révocation de vouchers','Reset balance to 0':'Remise à zéro du solde','Reset tier to entry':'Retour au tier d’entrée','Move tier':'Changement de tier','Delete subscription':'Suppression de l’abonnement'},st:{done:'effectué',failed:'échec',skipped:'ignoré','not executed':'non exécuté'},vfmt:function(n){return n+' voucher(s) révoqué(s)'},from2:'depuis le'}};
+function fdt(iso,l){if(!iso)return '';var d=new Date(iso);return isNaN(d)?'':d.toLocaleString(l==='fr'?'fr-FR':'en-GB')}
+function snapHtml(sn,t,diffAgainst){
+ if(!sn)return '<span class="m">?</span>';
+ if(sn.error&&!sn.member)return '<span class="m">'+esc(sn.error)+'</span>';
+ if(!sn.member)return '<span class="m">'+esc(t.notmember)+'</span>';
+ var b=sn.balances.map(function(x){return esc(x.name)+': <b>'+esc(x.value)+'</b>'}).join('<br>')||'<span class="m">'+t.none+'</span>';
+ var ti=sn.tiers.map(function(x){return esc(x.group)+': <b>'+esc(x.tier)+'</b>'}).join('<br>')||'<span class="m">'+t.none+'</span>';
+ var v=sn.vouchers.length?'<b>'+sn.vouchers.length+'</b><br>'+sn.vouchers.map(function(x){return esc(x.code||x.reward)+(x.from?' <span class="m">('+esc(x.from)+')</span>':'')}).join('<br>'):'<b>0</b>';
+ return '<div class="k">'+t.balances+'</div>'+b+'<div class="k">'+t.tiers+'</div>'+ti+'<div class="k">'+t.vouchers+'</div>'+v+(sn.subscriptionId?'<div class="k">'+t.sub+'</div><span class="m">'+esc(sn.subscriptionId)+'</span>':'');
+}
+function stepDetail(x,t,cid){
+ if(x.kind==='reset')return esc(x.balance)+': '+esc(x.balanceBefore!=null?x.balanceBefore:'?')+' → 0';
+ if(x.kind==='revoke')return esc(t.vfmt(x.contactIds.filter(function(c){return c===cid}).length));
+ if(x.kind==='tier')return esc(x.note);
+ return '';
+}
+function reportHtml(l){
+ var R=S.report,t=TT[l]||TT.en,emails=S.rEmails?S.emails:{};
+ var cnt={done:0,failed:0,skipped:0,'not executed':0};R.steps.forEach(function(x){cnt[x.state]=(cnt[x.state]||0)+1});
+ var h='<!doctype html><html lang="'+l+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(t.title+' - '+R.account)+'</title><style>'+
+ 'body{font:14px/1.5 -apple-system,Segoe UI,Inter,Arial,sans-serif;color:#1a1a1a;margin:0;background:#fff}.w{max-width:1000px;margin:0 auto;padding:32px 24px}'+
+ 'h1{font-size:24px;margin:0 0 4px;color:#004228}h2{font-size:16px;margin:28px 0 8px;color:#004228}.band{background:#C0FFA5;border-radius:8px;padding:12px 16px;margin:14px 0}.band b{color:#004228}'+
+ 'table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #d8d8d8;padding:7px 9px;text-align:left;vertical-align:top;font-size:13px}th{background:#f3f3f3;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#555}'+
+ '.m{color:#6b6b6b;font-size:12px}.k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b6b6b;margin-top:6px}.chg{background:#fff8d6}.ok{color:#0a7a3d;font-weight:600}.ko{color:#b3261e;font-weight:600}.wa{color:#8a6100;font-weight:600}'+
+ '.pair{break-inside:avoid;border:1px solid #d8d8d8;border-radius:8px;padding:12px 14px;margin:14px 0}.pair h3{font-size:14px;margin:0 0 6px}footer{margin-top:28px;font-size:12px;color:#6b6b6b}@media print{.w{padding:0}}'+
+ '</style></head><body><div class="w"><h1>'+esc(t.title)+'</h1><div class="m">'+t.account+': <b>'+esc(R.account)+'</b> · '+t.run+' '+t.from+' '+esc(fdt(R.startedAt,l))+' '+t.to+' '+esc(fdt(R.endedAt,l))+'</div>'+
+ '<div class="band"><b>'+t.sum+'</b>: '+R.steps.length+' '+t.actions+' ('+cnt.done+' '+t.done+', '+cnt.failed+' '+t.failed+', '+cnt.skipped+' '+t.skipped+', '+cnt['not executed']+' '+t.notex+') · '+R.pairs.length+' '+t.pairs+(R.limit?' · '+t.limit+' '+R.limit+' '+t.requests:'')+'</div>';
+ R.pairs.forEach(function(pr){
+  var em=emails[pr.contactId],chg=JSON.stringify(pr.before)!==JSON.stringify(pr.after);
+  h+='<div class="pair"><h3>'+t.contact+' '+esc(pr.contactId)+(em?' · '+esc(em):'')+' — '+esc(pr.program)+'</h3>'+
+  '<table><thead><tr><th style="width:50%">'+t.before+'</th><th>'+t.after+' <span class="m">('+esc(fdt(pr.afterReadAt,l))+')</span></th></tr></thead><tbody><tr><td>'+snapHtml(pr.before,t)+'</td><td'+(chg?' class="chg"':'')+'>'+snapHtml(pr.after,t)+'</td></tr></tbody></table>';
+  var acts=R.steps.filter(function(x){return pr.steps.indexOf(x.n)>=0});
+  if(acts.length)h+='<table><thead><tr><th>#</th><th>'+t.actTitle+'</th><th>'+t.when+'</th><th>'+t.result+'</th></tr></thead><tbody>'+acts.map(function(x){
+   var c=x.state==='done'?'ok':x.state==='failed'?'ko':'wa',lab=t.st[x.state]||x.state;
+   return '<tr><td>'+x.n+'</td><td>'+esc(t.act[x.action]||x.action)+'<div class="m">'+stepDetail(x,t,pr.contactId)+'</div></td><td>'+esc(fdt(x.at,l))+'</td><td><span class="'+c+'">'+esc(lab)+'</span>'+(x.http!=null?' <span class="m">HTTP '+x.http+'</span>':'')+(x.message?'<div class="m">'+esc(x.message)+'</div>':'')+'</td></tr>'}).join('')+'</tbody></table>';
+  else h+='<div class="m">'+t.noact+'</div>';
+  h+='</div>';
+ });
+ h+='<footer>'+t.snapNote+' '+esc(fdt(R.pairs.length?R.pairs[R.pairs.length-1].afterReadAt:R.endedAt,l))+t.snapNote2+'<br>'+t.gen+' '+esc(fdt(new Date().toISOString(),l))+'.</footer></div></body></html>';
+ return h;
+}
+function reportJson(){
+ var R=S.report,o=JSON.parse(JSON.stringify(R));o.note='No API key included. Requests are listed as sent, in order.';
+ if(S.rEmails)o.pairs.forEach(function(p){if(S.emails[p.contactId])p.email=S.emails[p.contactId]});
+ return JSON.stringify(o,null,2);
+}
+function dlFile(name,text,type){var bl=new Blob([text],{type:type}),u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}
+async function prepEmails(){
+ if(!S.rEmails||!S.report)return;
+ var ids=[];S.report.pairs.forEach(function(p){if(!S.emails[p.contactId]&&ids.indexOf(p.contactId)<0)ids.push(p.contactId)});
+ if(!ids.length)return;
+ S.stop=false;S.busy='emails';setGap();renderActions();
+ for(var i=0;i<ids.length&&!S.stop;i++){var r=await api('GET','/contacts/'+ids[i],null,'/contacts/{id}');if(r.ok&&r.data&&r.data.email)S.emails[ids[i]]=r.data.email}
+ S.busy='';renderActions();
+}
+async function downloadReport(fmt){
+ if(!S.report||S.busy)return;
+ await prepEmails();
+ var stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,''),base='loyalty-cleanup-report-'+stamp;
+ if(fmt==='json')dlFile(base+'.json',reportJson(),'application/json');else dlFile(base+'.html',reportHtml(S.rLang),'text/html');
+}
+async function rereadAfter(){
+ if(!S.report||S.busy)return;
+ S.stop=false;S.busy='reread';setGap();renderActions();
+ for(var i=0;i<S.report.pairs.length&&!S.stop;i++){
+  var pr=S.report.pairs[i],nr=await scanPair(pr.programId,pr.contactId);if(!nr)break;
+  pr.after=snap(nr);pr.afterReadAt=new Date().toISOString();
+  var rw=S.rows.filter(function(x){return x.key===nr.key})[0];if(rw){nr.checked=false;S.rows[S.rows.indexOf(rw)]=nr}
+  S.diff.forEach(function(d){if(d.cid===pr.contactId&&d.pid===pr.programId)d.a=summ(nr)});
+ }
+ S.busy='';renderActions();renderContacts();
 }
 async function runPlan(){
  var P=S.plan;if(!P||S.dry||S.confirm!=='DELETE'||S.runState!=='planned')return;
  var steps=P.steps.slice(),lim=parseInt(S.limitN,10);if(lim>0)steps=steps.slice(0,lim);
  S.stop=false;S.busy='run';S.runState='running';setGap();
- var before={};S.rows.forEach(function(r){before[r.key]=summ(r)});
+ var before={},beforeS={},startedAt=new Date();S.rows.forEach(function(r){before[r.key]=summ(r);beforeS[r.key]=snap(r)});
  var failed={},affected={};
  log('info','Live run started','-',0,steps.length+' request(s) of '+P.steps.length+(lim>0?' (limited to the first '+lim+')':''));
  renderActions();
@@ -426,22 +512,25 @@ async function runPlan(){
    if(!cur.ok){s.state='failed';s.msg='could not re-read the balance: '+errMsg(cur);failed[s.pairs[0]]=1;continue}
    var b=((cur.data&&cur.data.balance)||[]).filter(function(x){return x.balanceDefinitionId===s.bdid})[0],v=b?Number(b.value):0;
    if(!v){s.state='skipped';s.msg='balance is already 0';continue}
-   s.body.amount=-v;r=await api('POST',s.path,s.body);
+   s.bv=v;s.body.amount=-v;r=await api('POST',s.path,s.body);
   }else r=await api(s.method,s.path,s.body||null);
   if(r.stopped){s.state='planned';break}
+  s.at=new Date().toISOString();s.http=r.status;if(r.ok&&r.data&&(r.data.id||r.data.transactionId))s.txId=String(r.data.id||r.data.transactionId);
   if(r.ok){s.state='ok';s.msg=''}else{s.state='failed';s.msg=errMsg(r)+' (HTTP '+r.status+')';s.pairs.forEach(function(k){failed[k]=1})}
   if(i%3===0)renderActions();
  }
  steps.forEach(function(s){if(s.state==='sending')s.state='planned'});
  S.runState='rescan';renderActions();S.stop=false;
- var keys=Object.keys(affected),out=[];
+ var keys=Object.keys(affected),out=[],pairs=[];
  for(var j=0;j<keys.length;j++){
   var rw=S.rows.filter(function(x){return x.key===keys[j]})[0];if(!rw)continue;
   var nr=await scanPair(rw.pid,rw.cid);
   if(nr){nr.checked=false;var ix=S.rows.indexOf(rw);S.rows[ix]=nr}
-  out.push({cid:rw.cid,pid:rw.pid,b:before[rw.key],a:summ(nr)});
+  out.push({cid:rw.cid,pid:rw.pid,b:before[rw.key],a:summ(nr)});pairs.push({contactId:rw.cid,programId:rw.pid,program:pname(rw.pid),before:beforeS[rw.key],after:snap(nr),afterReadAt:new Date().toISOString(),steps:P.steps.filter(function(x){return x.pairs.indexOf(rw.key)>=0}).map(function(x){return x.n})});
  }
  S.diff=out;S.busy='';S.runState='done';S.confirm='';
+ S.report={generatedBy:'Loyalty Member Cleanup',account:S.label,startedAt:startedAt.toISOString(),endedAt:new Date().toISOString(),planBuilt:P.built,limit:lim>0?lim:null,totalSteps:P.steps.length,
+  steps:P.steps.map(function(x){return {n:x.n,action:x.label,kind:x.kind,program:pname(x.pid),programId:x.pid,contactIds:x.cids,request:x.method+' '+x.path,body:x.body||null,note:x.note,balance:x.bname||'',balanceBefore:x.bv!=null?x.bv:null,vouchers:x.kind==='revoke'?x.ids.length:null,state:x.state==='ok'?'done':x.state==='planned'?'not executed':x.state,at:x.at||null,http:x.http!=null?x.http:null,message:x.msg||'',transactionId:x.txId||''}}),pairs:pairs};
  log('info','Run finished','-',0,steps.filter(function(s){return s.state==='ok'}).length+' ok, '+steps.filter(function(s){return s.state==='failed'}).length+' failed, '+steps.filter(function(s){return s.state==='skipped'}).length+' skipped');
  initVSel();renderActions();renderContacts();
 }
@@ -537,6 +626,8 @@ document.addEventListener('change',function(e){
  if(t.id==='mg'){a.moveG=t.value;a.moveT='';initMove();S.plan=null;renderActions()}
  if(t.id==='mt'){a.moveT=t.value;S.plan=null;renderActions()}
  if(t.id==='dry'){S.dry=t.checked;S.confirm='';renderActions()}
+ if(t.id==='rl')S.rLang=t.value;
+ if(t.id==='re')S.rEmails=t.checked;
 });
 document.addEventListener('click',function(e){
  var b=e.target.closest('[data-act]');if(!b)return;var act=b.dataset.act,busy=!!S.busy;
@@ -548,9 +639,11 @@ document.addEventListener('click',function(e){
  else if(act==='stop'){S.stop=true}
  else if(act==='selall'){shown().forEach(function(r){if(r.member)r.checked=true});S.plan=null;renderInv();renderActions()}
  else if(act==='selnone'){S.rows.forEach(function(r){r.checked=false});S.plan=null;renderInv();renderActions()}
- else if(act==='dl'){if(S.plan){var bl=new Blob([planJson()],{type:'application/json'}),u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download='loyalty-cleanup-plan.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}}
+ else if(act==='dl'){if(S.plan)dlFile('loyalty-cleanup-plan.json',planJson(),'application/json')}
+ else if(act==='dlrep'){if(!busy)downloadReport(b.dataset.fmt)}
+ else if(act==='reread'){if(!busy)rereadAfter()}
  else if(act==='demo'){if(busy)return;demoStart();S.programs=[];S.rows=[];S.contacts=[];S.plan=null;S.diff=null;S.calls=0;S.logs=[];log('info','Demo data loaded','-',0,'Simulated account, no network calls. Untick Dry run to try the writes.');S.tab='acct';showTab();loadPrograms()}
- else if(act==='clear'){if(busy)S.stop=true;S.key='';S.demo=false;S.programs=[];S.rows=[];S.contacts=[];S.plan=null;S.diff=null;S.confirm='';S.calls=0;S.progMsg='';S.resolveMsg='';S.scanMsg='';S.runState='idle';M=null;showTab();flash('Key and results cleared from memory.')}
+ else if(act==='clear'){if(busy)S.stop=true;S.key='';S.demo=false;S.programs=[];S.rows=[];S.contacts=[];S.plan=null;S.diff=null;S.report=null;S.emails={};S.confirm='';S.calls=0;S.progMsg='';S.resolveMsg='';S.scanMsg='';S.runState='idle';M=null;showTab();flash('Key and results cleared from memory.')}
  else if(act==='clearlog'){S.logs=[];renderLogs()}
 });
 showTab();
