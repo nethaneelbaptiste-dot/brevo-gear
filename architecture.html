@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Brevo Gear architecture</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600&family=Inter:wght@400;600&display=swap">
 <style>
-/* Architecture diagram of Brevo Gear. Maintained by Claude: update the SVG and the "Last updated" line whenever a module, tool, relay or hosting piece changes (see CLAUDE.md). */
+/* Architecture diagram of Brevo Gear. */
 :root{--bg:#fff;--surface:#fff;--off:#f0f0f0;--fg:#1b1b1b;--muted:#474747;--faint:#858585;--line:#cfcfcf;--brand:#004228;--band:#c0ffa5;--band-fg:#002e1e;--shadow:rgba(0,0,0,.12);
 --crm:#0b996e;--crm-t:#fff;--mcp:#004228;--mcp-t:#c0ffa5;--lty:#fdc802;--lty-t:#1b1b1b;--ok:#0b996e;--relay:#d9730d;--alt:#6358de;--focus:#6358de;
 --font-head:"Alexandria","Inter",system-ui,sans-serif;--font-body:"Inter",system-ui,sans-serif}
@@ -38,7 +38,7 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 
 <div class="scroll"><svg viewBox="0 0 1120 770" role="img" aria-labelledby="dt dd">
 <title id="dt">Brevo Gear architecture</title>
-<desc id="dd">Your browser opens the Gear site on GitHub Pages. CRM tools call the Brevo contacts and custom object APIs directly. The Loyalty tool calls the Loyalty API through a Cloudflare Worker relay. The MCP tool calls the Anthropic API and the Brevo MCP server. Claude sessions push to the GitHub repository, which GitHub Pages serves, and keep specs and skills in a Claude project.</desc>
+<desc id="dd">Your browser opens the Gear site on GitHub Pages. CRM tools call the Brevo contacts and custom object APIs directly. The Loyalty tool calls the Loyalty API through a Cloudflare Worker relay. The MCP tool calls the Anthropic API and the Brevo MCP server. The GitHub repository is served by GitHub Pages.</desc>
 <defs>
 <marker id="m-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ok)"/></marker>
 <marker id="m-relay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--relay)"/></marker>
@@ -81,7 +81,7 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 
 <!-- access layer -->
 <rect class="box" x="420" y="498" width="195" height="62" rx="14" style="stroke:var(--relay)"/>
-<text class="tb" x="436" y="522">Relay</text><text class="ts" x="436" y="540">Cloudflare Worker (yours, live)</text><text class="ts" x="436" y="554">strips the browser Origin</text>
+<text class="tb" x="436" y="522">Relay</text><text class="ts" x="436" y="540">Cloudflare Worker</text><text class="ts" x="436" y="554">strips the browser Origin</text>
 <rect class="box" x="630" y="498" width="110" height="62" rx="14" style="stroke-dasharray:5 4"/>
 <text class="tb" x="640" y="520" style="font-size:12.5px">local-proxy.py</text><text class="ts" x="640" y="538">alternative,</text><text class="ts" x="640" y="552">on your machine</text>
 
@@ -103,33 +103,26 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 <path class="a a-alt dash" d="M685 560V680H612" style="stroke-width:1.6" marker-end="url(#m-alt)"/>
 
 <!-- right column -->
-<rect class="box" x="780" y="120" width="310" height="82" rx="14"/>
-<text class="tb" x="796" y="146">Claude project "Brevo Gear"</text><text class="ts" x="796" y="166">specs, skills, source copies,</text><text class="ts" x="796" y="182">decisions and history</text>
-<rect class="box" x="780" y="236" width="310" height="62" rx="14"/>
-<text class="tb" x="796" y="262">Claude session</text><text class="ts" x="796" y="282">builds, tests and maintains the tools</text>
-<rect class="box" x="780" y="332" width="310" height="104" rx="14"/>
-<text class="tb" x="796" y="358">GitHub repo · branch main</text><text class="ts" x="796" y="378">hub, modules, tools, architecture.html,</text><text class="ts" x="796" y="394">worker/, local-proxy.py, README,</text><text class="ts" x="796" y="410">CLAUDE.md</text>
-<rect class="box" x="780" y="470" width="310" height="62" rx="14"/>
-<text class="tb" x="796" y="496">GitHub Pages</text><text class="ts" x="796" y="516">public site, redeploys a minute after a push</text>
-<path class="a a-gray" d="M935 202V236" marker-end="url(#m-gray)"/>
-<text class="lab l-gray" x="945" y="224">reads and writes docs</text>
-<path class="a a-gray" d="M935 298V332" marker-end="url(#m-gray)"/><text class="lab l-gray" x="945" y="320">push</text>
-<path class="a a-gray" d="M935 436V470" marker-end="url(#m-gray)"/><text class="lab l-gray" x="945" y="458">deploy</text>
-<path class="a a-gray" d="M780 501H755V395H731" marker-end="url(#m-gray)"/><text class="lab l-gray" x="780" y="552">serves the pages to the browser</text>
+<rect class="box" x="780" y="150" width="310" height="104" rx="14"/>
+<text class="tb" x="796" y="176">GitHub repo · branch main</text><text class="ts" x="796" y="196">hub, modules, tools, architecture.html,</text><text class="ts" x="796" y="212">worker/, local-proxy.py, README</text>
+<rect class="box" x="780" y="290" width="310" height="62" rx="14"/>
+<text class="tb" x="796" y="316">GitHub Pages</text><text class="ts" x="796" y="336">public site, redeploys a minute after a push</text>
+<path class="a a-gray" d="M935 254V290" marker-end="url(#m-gray)"/><text class="lab l-gray" x="945" y="276">deploy</text>
+<path class="a a-gray" d="M780 321H755V395H731" marker-end="url(#m-gray)"/><text class="lab l-gray" x="780" y="372">serves the pages to the browser</text>
 </svg></div>
 
 <div class="legend" aria-label="Legend">
 <span><i class="sw" style="border-color:var(--ok)"></i>direct call, confirmed from Pages</span>
-<span><i class="sw" style="border-color:var(--relay)"></i>Loyalty via the relay, reads and writes confirmed</span>
+<span><i class="sw" style="border-color:var(--relay)"></i>Loyalty via the relay</span>
 <span><i class="sw d" style="border-color:var(--alt)"></i>not confirmed yet, or alternative</span>
 <span><i class="sw" style="border-color:var(--muted)"></i>publishing and documentation flow</span>
 </div>
 
 <section class="grid" aria-label="Reading notes">
 <div class="card"><h2>Why a relay for Loyalty</h2><ul><li>Browsers always add an Origin header to cross-site calls.</li><li>Brevo's Loyalty API only accepts a short list of origins (developers.brevo.com is on it), so github.io gets 403.</li><li>The Worker calls Brevo from a server, without Origin, and returns the answer to the page.</li></ul></div>
-<div class="card"><h2>What stays where</h2><ul><li>Keys: browser tab memory only, never committed, never in the repo.</li><li>Code: the repo, public, no data inside.</li><li>Knowledge: the Claude project (specs, skills) and CLAUDE.md in the repo.</li></ul></div>
-<div class="card"><h2>Still to confirm</h2><ul><li>Loyalty writes through the relay are confirmed (2026-12-07: voucher revoke, balance reset, tier change, subscription delete).</li><li>Loyalty edge cases: tier upgrade by manual assignment, shared-subscription members, balance limits (422).</li><li>MCP Prompt Runner calls from the Pages origin.</li><li>Whether Brevo allows the Gear origin on /v3/loyalty/*, which would remove the relay.</li></ul></div>
+<div class="card"><h2>What stays where</h2><ul><li>Keys: browser tab memory only, never committed, never in the repo.</li><li>Code: the repo, public, no data inside.</li></ul></div>
+
 </section>
 
-<footer>Last updated 2026-12-07 (relay live, Loyalty reads and writes confirmed, run report in the Loyalty tool). Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned. Maintained with the tools: any new module, tool, relay or hosting change is reflected here.</footer>
+<footer>Last updated 2026-12-07. Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned.</footer>
 </div></body></html>

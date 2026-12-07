@@ -80,8 +80,8 @@ footer{padding-top:24px;border-top:1px solid var(--line);font-size:14px;color:va
     <ul>
       <li>Create a Restricted key in Brevo (Settings, SMTP &amp; API), give it only the resources you need, switch on "Create MCP server API key", and use the MCP token (starts with eyJ), not the xkeysib- key. Never paste keys in chat.</li>
       <li>Prompts and everything the tools return are sent to Anthropic's API, and this connector is not eligible for zero data retention. Check your data policy before using real contact data.</li>
-      <li>Read-only mode only attaches read tools. Whether Brevo also refuses writes for a Read-only key is still to be verified with a harmless test.</li>
-      <li>Calls go from your browser to api.anthropic.com and mcp.brevo.com. If a request fails with a network error, check the browser console (CORS) and report it: this has not been verified from this host yet.</li>
+      <li>Read-only mode only attaches read tools. Give the Brevo key read permissions only as well.</li>
+      <li>Calls go from your browser to api.anthropic.com and mcp.brevo.com. If a request fails with a network error, check the browser console (CORS).</li>
     </ul>
   </section>
 
