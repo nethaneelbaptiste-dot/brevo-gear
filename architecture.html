@@ -121,7 +121,6 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 <section class="grid" aria-label="Reading notes">
 <div class="card"><h2>Why a relay for Loyalty</h2><ul><li>Browsers always add an Origin header to cross-site calls.</li><li>Brevo's Loyalty API only accepts a short list of origins (developers.brevo.com is on it), so github.io gets 403.</li><li>The Worker calls Brevo from a server, without Origin, and returns the answer to the page.</li></ul></div>
 <div class="card"><h2>What stays where</h2><ul><li>Keys: browser tab memory only, never committed, never in the repo.</li><li>Code: the repo, public, no data inside.</li></ul></div>
-
 </section>
 
 <footer>Last updated 2026-12-07. Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned.</footer>
