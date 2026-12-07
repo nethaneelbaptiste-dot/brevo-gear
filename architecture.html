@@ -120,7 +120,7 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 
 <div class="legend" aria-label="Legend">
 <span><i class="sw" style="border-color:var(--ok)"></i>direct call, confirmed from Pages</span>
-<span><i class="sw" style="border-color:var(--relay)"></i>Loyalty via the relay, reads confirmed (writes not yet)</span>
+<span><i class="sw" style="border-color:var(--relay)"></i>Loyalty via the relay, reads and writes confirmed</span>
 <span><i class="sw d" style="border-color:var(--alt)"></i>not confirmed yet, or alternative</span>
 <span><i class="sw" style="border-color:var(--muted)"></i>publishing and documentation flow</span>
 </div>
@@ -128,8 +128,8 @@ footer{padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:va
 <section class="grid" aria-label="Reading notes">
 <div class="card"><h2>Why a relay for Loyalty</h2><ul><li>Browsers always add an Origin header to cross-site calls.</li><li>Brevo's Loyalty API only accepts a short list of origins (developers.brevo.com is on it), so github.io gets 403.</li><li>The Worker calls Brevo from a server, without Origin, and returns the answer to the page.</li></ul></div>
 <div class="card"><h2>What stays where</h2><ul><li>Keys: browser tab memory only, never committed, never in the repo.</li><li>Code: the repo, public, no data inside.</li><li>Knowledge: the Claude project (specs, skills) and CLAUDE.md in the repo.</li></ul></div>
-<div class="card"><h2>Still to confirm</h2><ul><li>Loyalty writes (revoke, balance reset, tier change, subscription delete) through the relay: reads are confirmed since 2026-12-05.</li><li>MCP Prompt Runner calls from the Pages origin.</li><li>Whether Brevo allows the Gear origin on /v3/loyalty/*, which would remove the relay.</li></ul></div>
+<div class="card"><h2>Still to confirm</h2><ul><li>Loyalty writes through the relay are confirmed (2026-12-07: voucher revoke, balance reset, tier change, subscription delete).</li><li>Loyalty edge cases: tier upgrade by manual assignment, shared-subscription members, balance limits (422).</li><li>MCP Prompt Runner calls from the Pages origin.</li><li>Whether Brevo allows the Gear origin on /v3/loyalty/*, which would remove the relay.</li></ul></div>
 </section>
 
-<footer>Last updated 2026-12-05 (relay live, Loyalty program read OK). Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned. Maintained with the tools: any new module, tool, relay or hosting change is reflected here.</footer>
+<footer>Last updated 2026-12-07 (relay live, Loyalty reads and writes confirmed, run report in the Loyalty tool). Modules: CRM (4 tools), MCP (1), Loyalty (1); CDP and Wallet planned. Maintained with the tools: any new module, tool, relay or hosting change is reflected here.</footer>
 </div></body></html>
