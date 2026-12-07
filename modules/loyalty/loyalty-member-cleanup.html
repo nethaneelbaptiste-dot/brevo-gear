@@ -287,7 +287,7 @@ function renderContacts(){
  '<div class="grid2"><div class="field"><label for="li">Brevo list ID</label><input type="text" id="li" inputmode="numeric" placeholder="e.g. 12" autocomplete="off" value="'+esc(S.listId)+'"></div></div>'+
  '<div class="field"><label for="ids">Brevo contact IDs (comma or line separated)</label><textarea id="ids" spellcheck="false" placeholder="123456&#10;123457">'+esc(S.idsText)+'</textarea></div>'+
  '<div class="field"><label for="mix">Emails or loyalty subscription IDs (comma or line separated)</label><textarea id="mix" spellcheck="false" placeholder="name@example.com&#10;559343051">'+esc(S.mixText)+'</textarea></div>'+
- '<p class="muted">Emails are resolved with the Contacts API and never written to the history. Subscription IDs are searched in each selected program (the lookup by subscription ID is not confirmed yet on a real account).</p>'+
+ '<p class="muted">Emails are resolved with the Contacts API and never written to the history. Subscription IDs are searched in each selected program.</p>'+
  '<div class="row"><button class="btn" data-act="resolve" '+(busy?'disabled':'')+'>Resolve contacts</button><button class="btn primary" data-act="scan" '+(busy||!S.contacts.length?'disabled':'')+'>Scan Loyalty objects</button></div>'+
  (S.resolveMsg?'<div class="note">'+esc(S.resolveMsg)+(S.busy==='resolve'?' <button class="btn sm" data-act="stop">Stop</button>':'')+'</div>':'')+
  (S.unresolved.length?'<div class="note warn">Not resolved: '+esc(S.unresolved.join(' · '))+'</div>':'')+
@@ -348,7 +348,7 @@ function buildPlan(){
  S.plan={steps:steps,skip:skip,rows:rows.length,built:new Date().toLocaleTimeString('fr-FR')};S.confirm='';S.runState='planned';S.diff=null;S.report=null;renderActions();
 }
 function planJson(){
- return JSON.stringify({generatedBy:'Loyalty Member Cleanup v0.1',account:S.label,dryRun:true,note:'No key included. Requests are sent in this order.',steps:S.plan.steps.map(function(s){return {n:s.n,action:s.label,program:pname(s.pid),request:s.method+' '+s.path,body:s.body||null,note:s.note}})},null,2);
+ return JSON.stringify({generatedBy:'Loyalty Member Cleanup',account:S.label,dryRun:true,note:'No key included. Requests are sent in this order.',steps:S.plan.steps.map(function(s){return {n:s.n,action:s.label,program:pname(s.pid),request:s.method+' '+s.path,body:s.body||null,note:s.note}})},null,2);
 }
 function actCounts(){
  var rows=selRows(),c={rows:rows.length,v:0,b:0,s:rows.length};

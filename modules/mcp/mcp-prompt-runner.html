@@ -468,7 +468,7 @@ function renderAccounts(){
     '<div class="note warn"><b>Before you run</b><ul>'+
     '<li>Create a Restricted key in Brevo (Settings, SMTP &amp; API), give it only the resources you need (Read for audits), switch on “Create MCP server API key”, and paste the MCP token here, not the <code>xkeysib-</code> key.</li>'+
     '<li>Prompts and everything the tools return are sent to Anthropic’s API. The MCP connector is not eligible for zero data retention. Check your data policy before using real contact data.</li>'+
-    '<li>Whether Brevo enforces a key’s Read-only restriction on MCP calls is still to be verified with a harmless test. This tool also enforces read-only itself by only attaching read tools.</li>'+
+    '<li>This tool enforces read-only itself by only attaching read tools; also give the Brevo key read permissions only.</li>'+
     '<li>Create a dedicated key per account for this tool and delete it when done.</li></ul></div>'+
     '<div><h2>Anthropic API key</h2><p class="muted">Used from this browser tab to call the Messages API. Use a dedicated key with a spend limit.</p></div>'+
     '<div class="row"><input type="password" class="keyin" style="min-width:260px;flex:1" id="anth" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" aria-label="Anthropic API key" value="'+esc(S.anthKey)+'"></div>'+
